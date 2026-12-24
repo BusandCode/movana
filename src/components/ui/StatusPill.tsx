@@ -3,13 +3,13 @@ import { deliveryStatusLabel, type DeliveryStatusType } from "@/constants/delive
 import { colors } from "@/constants/colors";
 
 const statusToColor: Record<DeliveryStatusType, string> = {
-  CREATED: colors.textSecondary,
-  PENDING: colors.textSecondary,
+  CREATED: colors.warning,
+  PENDING: colors.warning,
   RIDER_ASSIGNED: colors.primary,
   ACCEPTED: colors.primary,
   PICKED_UP: colors.primary,
   IN_TRANSIT: colors.primary,
-  OUT_FOR_DELIVERY: colors.warning,
+  OUT_FOR_DELIVERY: colors.primary,
   DELIVERED: colors.success,
   CANCELLED: colors.error,
   FAILED: colors.error,

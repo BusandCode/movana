@@ -1,39 +1,48 @@
-# Movana — Rider App
+# Movana
 
-React Native (Expo SDK 54) rider application for the Movana AI-powered B2B2C logistics platform.
+The customer app for Movana: request a rider, see the price first, follow the parcel on a map, and share the code that completes the delivery.
+
+Riders use [movana-rider](https://github.com/BusandCode/movana-rider).
+
+It needs the [movana-backend](https://github.com/BusandCode/movana-backend) server.
 
 ## Stack
 
-- Expo SDK 54 + Expo Router (file-based navigation)
-- TypeScript
-- Zustand (state)
-- Axios (REST) + Socket.IO client (real-time tracking)
-- react-native-maps (Google Maps provider)
-- Manrope (primary font, per SRS Section 10)
+Expo SDK 58, Expo Router, TypeScript, Zustand, Axios, Socket.IO, react-native-maps and Nunito.
 
-## Getting Started
+## Getting started
 
 ```bash
 npm install
-cp .env.example .env   # fill in API_BASE_URL, SOCKET_URL, GOOGLE_MAPS_API_KEY
+cp .env.example .env
 npx expo start
 ```
 
-Update `app.json` → `android.config.googleMaps.apiKey` with a real Google Maps API key before building for Android; iOS uses Apple Maps unless `PROVIDER_GOOGLE` config is added there too.
+To run it next to the rider app, give it another port: `npx expo start --port 8082`.
+
+In development the app finds the server on port 4000 of the computer running Expo. Set `EXPO_PUBLIC_API_URL` to use another one.
+
+Alerts don't work in Expo Go. Use a development build:
+
+```bash
+eas build --profile development --platform android
+```
+
+## Before a release build
+
+- `eas init`: gives this app its own Expo project. Alerts need it.
+- `EXPO_PUBLIC_API_URL`: the server's `https://` address.
+- `GOOGLE_MAPS_API_KEY`: without it the map screen can't open on Android.
+- Firebase (FCM) credentials in EAS, for alerts on Android.
+
+`.env.example` lists every setting. Set them as environment variables in EAS, because `.env` isn't uploaded.
 
 ## Structure
 
-- `app/` — screens, grouped by flow: `(auth)`, `(tabs)`, `delivery/`, `onboarding/`
-- `src/api/` — Axios client + typed endpoint modules
-- `src/components/` — presentational UI, grouped by domain
-- `src/features/` — hooks encapsulating domain logic (auth, deliveries, tracking, earnings)
-- `src/store/` — Zustand stores
-- `src/services/` — socket, location, storage, notifications
-- `src/constants/` — design tokens (colors, typography) and app config
+- `app/`: screens. `app/_layout.tsx` decides which ones a signed-in customer can open.
+- `src/api/`: the server client. `client.ts` adds the sign-in and renews it, `errors.ts` turns failures into messages that are safe to show.
+- `src/services/`: sign-in tokens, places, alerts and live updates, each behind a small interface.
+- `src/features/`: what screens do with them. `session/CustomerSession.tsx` runs while a customer is signed in.
+- `src/store/requestStore.ts`: the request being filled in.
 
-## Notes
-
-- Background location tracking (`src/services/location.service.ts`) starts when a rider accepts a delivery and stops on completion/failure/cancellation — required for FR-011.
-- Offline location events queue via `useOfflineQueue` and flush through `trackingApi.syncOfflineQueue` once connectivity returns (NFR-006).
-- `RouteMap` currently draws a straight line between pickup/drop-off; swap in a Directions API call for real road-following polylines when route optimization (AI-002) is wired up.
-- Vehicle-info and bank-info screens save locally for now — connect to their respective backend endpoints once available.
+Prices are worked out by the server. The app only shows them.

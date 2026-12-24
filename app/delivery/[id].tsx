@@ -1,117 +1,245 @@
-import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View, ActivityIndicator, Linking } from "react-native";
+import { useState } from "react";
+import { Alert, Image, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { colors } from "@/constants/colors";
-import { fonts, fontSize } from "@/constants/typography";
-import { Card } from "@/components/ui/Card";
-import { StatusPill } from "@/components/ui/StatusPill";
-import { DeliveryTimeline } from "@/components/delivery/DeliveryTimeline";
-import { Button } from "@/components/ui/Button";
+import { Ionicons } from "@expo/vector-icons";
 import { deliveriesApi } from "@/api/endpoints/deliveries.api";
-import { useActiveDelivery } from "@/features/deliveries/useActiveDelivery";
-import { formatCurrency, formatDistance } from "@/utils/formatters";
-import type { Delivery } from "@/types/delivery";
-import { ACTIVE_STATUS_ORDER, type DeliveryStatusType } from "@/constants/deliveryStatus";
+import { errorMessage } from "@/api/errors";
+import { CodeCard } from "@/components/delivery/CodeCard";
+import { DeliveryTimeline } from "@/components/delivery/DeliveryTimeline";
+import { RiderCard } from "@/components/delivery/RiderCard";
+import { RouteLine } from "@/components/delivery/RouteLine";
+import { RouteMap } from "@/components/map/RouteMap";
+import { PulseDot } from "@/components/motion/PulseDot";
+import { Reveal } from "@/components/motion/Reveal";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { ErrorBanner, LoadProblem } from "@/components/ui/Notice";
+import { Screen } from "@/components/ui/Screen";
+import { SkeletonCards } from "@/components/ui/Skeleton";
+import { colors } from "@/constants/colors";
+import { canCancel, isFinished } from "@/constants/deliveryStatus";
+import { fonts, fontSize } from "@/constants/typography";
+import { describeProgress } from "@/features/deliveries/describeProgress";
+import { useDelivery } from "@/features/deliveries/useDelivery";
+import { useSendAgain } from "@/features/deliveries/useSendAgain";
+import { useLiveStore } from "@/store/liveStore";
+import { useRequestStore } from "@/store/requestStore";
+import { formatCurrency, formatDate, formatDistance } from "@/utils/formatters";
 
-export default function DeliveryDetailScreen() {
+export default function DeliveryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [delivery, setDelivery] = useState<Delivery | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const { updateStatus, isUpdating } = useActiveDelivery();
+  const { delivery, setDelivery, riderPosition, error, reload } = useDelivery(id);
+  const { sendAgain, isSending } = useSendAgain(delivery);
+  const startFrom = useRequestStore((s) => s.startFrom);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  useEffect(() => {
-    deliveriesApi
-      .getById(id)
-      .then(({ data }) => setDelivery(data.data))
-      .finally(() => setIsLoading(false));
-  }, [id]);
-
-  if (isLoading || !delivery) {
+  if (!delivery) {
+    if (error) return <LoadProblem message={error} onRetry={reload} />;
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
+      <Screen hasTitleBar contentContainerStyle={styles.content}>
+        <SkeletonCards />
+      </Screen>
     );
   }
 
-  const currentIndex = ACTIVE_STATUS_ORDER.indexOf(delivery.status);
-  const nextStatus = ACTIVE_STATUS_ORDER[currentIndex + 1] as DeliveryStatusType | undefined;
+  const { status, rider, proofOfDelivery: proof } = delivery;
+  const isOver = isFinished(status);
+  const wasDelivered = status === "DELIVERED";
+  const { title, text, color, icon } = describeProgress(delivery);
 
-  const handleAdvance = async () => {
-    if (!nextStatus) return;
-    await updateStatus(delivery.id, nextStatus);
-    if (nextStatus === "OUT_FOR_DELIVERY") {
-      router.push("/delivery/proof-of-delivery");
-    } else {
-      const { data } = await deliveriesApi.getById(id);
+  const cancel = async () => {
+    setIsCancelling(true);
+    try {
+      const { data } = await deliveriesApi.cancel(id);
       setDelivery(data.data);
+      useLiveStore.getState().deliveriesChanged();
+    } catch (cancelError) {
+      Alert.alert("Couldn't cancel", errorMessage(cancelError));
+      reload();
+    } finally {
+      setIsCancelling(false);
     }
   };
 
+  const handleCancel = () =>
+    Alert.alert("Cancel this delivery?", "It's free, because the parcel hasn't been picked up yet.", [
+      { text: "Keep it", style: "cancel" },
+      { text: "Cancel delivery", style: "destructive", onPress: cancel },
+    ]);
+
+  const handleSendAgain = () => {
+    startFrom(delivery);
+    router.push("/send");
+  };
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await reload();
+    setIsRefreshing(false);
+  };
+
+  const footer = !isOver ? undefined : delivery.cancelledBy === "rider" ? (
+    <Button label="Request Again" icon="refresh" onPress={sendAgain} isLoading={isSending} />
+  ) : (
+    <Button label="Send Again" icon="repeat" variant="outline" onPress={handleSendAgain} />
+  );
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 20 }}>
-      <View style={styles.headerRow}>
-        <Text style={styles.trackingId}>{delivery.trackingId}</Text>
-        <StatusPill status={delivery.status} />
-      </View>
-
-      <Card style={{ marginTop: 16 }}>
-        <Text style={styles.sectionTitle}>Pickup</Text>
-        <Text style={styles.name}>{delivery.pickup.name}</Text>
-        <Text style={styles.address}>{delivery.pickup.address}</Text>
-        <Text style={styles.link} onPress={() => Linking.openURL(`tel:${delivery.pickup.phone}`)}>
-          Call {delivery.pickup.phone}
-        </Text>
-      </Card>
-
-      <Card style={{ marginTop: 12 }}>
-        <Text style={styles.sectionTitle}>Drop-off</Text>
-        <Text style={styles.name}>{delivery.dropoff.name}</Text>
-        <Text style={styles.address}>{delivery.dropoff.address}</Text>
-        <Text style={styles.link} onPress={() => Linking.openURL(`tel:${delivery.dropoff.phone}`)}>
-          Call {delivery.dropoff.phone}
-        </Text>
-      </Card>
-
-      <Card style={{ marginTop: 12 }}>
-        <Text style={styles.sectionTitle}>Package</Text>
-        <Text style={styles.address}>{delivery.package.description}</Text>
-        <View style={styles.metaRow}>
-          <Text style={styles.meta}>Qty: {delivery.package.quantity}</Text>
-          <Text style={styles.meta}>{formatDistance(delivery.distanceKm)}</Text>
-          <Text style={styles.earnings}>{formatCurrency(delivery.riderEarnings)}</Text>
-        </View>
-      </Card>
-
-      <Card style={{ marginTop: 12 }}>
-        <Text style={styles.sectionTitle}>Progress</Text>
-        <DeliveryTimeline currentStatus={delivery.status} />
-      </Card>
-
-      <View style={{ marginTop: 20, gap: 12 }}>
-        <Button label="Navigate" variant="outline" onPress={() => router.push("/delivery/navigate")} />
-        {nextStatus && (
-          <Button
-            label={`Mark as ${nextStatus.replace(/_/g, " ")}`}
-            onPress={handleAdvance}
-            isLoading={isUpdating}
+    <Screen
+      hasTitleBar
+      contentContainerStyle={styles.content}
+      footer={footer}
+      refreshControl={
+        <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={colors.primary} />
+      }
+    >
+      <ErrorBanner message={error} />
+      {!isOver && (
+        <View style={styles.map}>
+          <RouteMap
+            origin={delivery.pickup.coordinates}
+            destination={delivery.dropoff.coordinates}
+            riderPosition={riderPosition}
           />
+        </View>
+      )}
+
+      <View
+        style={[styles.progress, { backgroundColor: `${color}12` }]}
+        accessibilityLiveRegion="polite"
+      >
+        {isOver ? (
+          <Ionicons name={icon} size={26} color={color} />
+        ) : (
+          <PulseDot color={color} size={14} />
         )}
+        <View style={styles.fill}>
+          <Text style={styles.headline}>{title}</Text>
+          <Text style={styles.text}>{text}</Text>
+        </View>
       </View>
-    </ScrollView>
+
+      {rider && status !== "CANCELLED" && (
+        <Reveal>
+          <RiderCard rider={rider} />
+        </Reveal>
+      )}
+      {!isOver && (
+        <Reveal index={1}>
+          <CodeCard delivery={delivery} />
+        </Reveal>
+      )}
+
+      <Reveal index={2}>
+        <Card style={styles.card}>
+          <Text style={styles.cardTitle}>{delivery.trackingId}</Text>
+          <RouteLine delivery={delivery} />
+          <View style={styles.divider} />
+          {[
+            {
+              label: "Parcel",
+              value: `${delivery.package.description} × ${delivery.package.quantity}`,
+            },
+            { label: "Speed", value: delivery.deliveryType === "EXPRESS" ? "Express" : "Standard" },
+            { label: "Distance", value: formatDistance(delivery.distanceKm) },
+            { label: "Requested", value: formatDate(delivery.createdAt) },
+            { label: "Price", value: formatCurrency(delivery.fee) },
+          ].map(({ label, value }) => (
+            <View key={label} style={styles.detail}>
+              <Text style={styles.text}>{label}</Text>
+              <Text style={styles.value}>{value}</Text>
+            </View>
+          ))}
+        </Card>
+      </Reveal>
+
+      {proof && (
+        <Card style={styles.card}>
+          <Text style={styles.cardTitle}>Proof of delivery</Text>
+          {proof.photoUrl && (
+            <Image
+              source={{ uri: proof.photoUrl }}
+              style={styles.photo}
+              accessibilityLabel="Photo of the delivered parcel"
+            />
+          )}
+          <Text style={styles.text}>
+            {proof.recipientName ? `Received by ${proof.recipientName}, ` : "Received "}
+            {formatDate(proof.capturedAt)}
+          </Text>
+        </Card>
+      )}
+
+      {(!isOver || wasDelivered) && (
+        <Reveal index={3}>
+          <Card style={styles.card}>
+            <Text style={styles.cardTitle}>Progress</Text>
+            <DeliveryTimeline currentStatus={status} />
+          </Card>
+        </Reveal>
+      )}
+
+      {canCancel(status) && (
+        <Text
+          style={styles.cancel}
+          accessibilityRole="button"
+          onPress={isCancelling ? undefined : handleCancel}
+        >
+          {isCancelling ? "Cancelling…" : "Cancel this delivery"}
+        </Text>
+      )}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background },
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  trackingId: { fontFamily: fonts.bold, fontSize: fontSize.lg, color: colors.textPrimary },
-  sectionTitle: { fontFamily: fonts.semiBold, fontSize: fontSize.xs, color: colors.primary, textTransform: "uppercase", marginBottom: 6 },
-  name: { fontFamily: fonts.semiBold, fontSize: fontSize.base, color: colors.textPrimary },
-  address: { fontFamily: fonts.regular, fontSize: fontSize.sm, color: colors.textSecondary, marginTop: 2 },
-  link: { fontFamily: fonts.medium, fontSize: fontSize.sm, color: colors.primary, marginTop: 8 },
-  metaRow: { flexDirection: "row", gap: 16, marginTop: 10 },
-  meta: { fontFamily: fonts.regular, fontSize: fontSize.xs, color: colors.textSecondary },
-  earnings: { fontFamily: fonts.bold, fontSize: fontSize.sm, color: colors.success, marginLeft: "auto" },
+  content: { paddingTop: 8, paddingBottom: 24 },
+  fill: { flex: 1 },
+  map: { height: 230, marginBottom: 12 },
+  progress: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    padding: 16,
+    borderRadius: 20,
+    marginBottom: 12,
+  },
+  headline: { fontFamily: fonts.extraBold, fontSize: fontSize.lg, color: colors.textPrimary },
+  text: {
+    fontFamily: fonts.regular,
+    fontSize: fontSize.sm,
+    lineHeight: 20,
+    color: colors.textSecondary,
+  },
+  card: { marginBottom: 12 },
+  cardTitle: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.base,
+    color: colors.textPrimary,
+    marginBottom: 14,
+  },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: 14 },
+  detail: { flexDirection: "row", justifyContent: "space-between", gap: 16, paddingVertical: 4 },
+  value: {
+    flex: 1,
+    textAlign: "right",
+    fontFamily: fonts.semiBold,
+    fontSize: fontSize.sm,
+    color: colors.textPrimary,
+  },
+  photo: {
+    width: "100%",
+    aspectRatio: 4 / 3,
+    borderRadius: 14,
+    marginBottom: 12,
+    backgroundColor: colors.border,
+  },
+  cancel: {
+    fontFamily: fonts.semiBold,
+    fontSize: fontSize.sm,
+    color: colors.error,
+    textAlign: "center",
+    paddingVertical: 14,
+  },
 });

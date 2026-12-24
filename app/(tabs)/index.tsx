@@ -1,113 +1,123 @@
-import { StyleSheet, Text, View, Switch, RefreshControl, ActivityIndicator } from "react-native";
-import { useState, useCallback, useEffect } from "react";
-import { router } from "expo-router";
+import { useCallback, useState } from "react";
+import { Pressable, RefreshControl, StyleSheet, Text } from "react-native";
+import { router, useFocusEffect, useIsFocused } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { Ionicons } from "@expo/vector-icons";
+import { DeliveryCard } from "@/components/delivery/DeliveryCard";
+import { HomeHeader } from "@/components/home/HomeHeader";
+import { Reveal } from "@/components/motion/Reveal";
+import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorBanner } from "@/components/ui/Notice";
+import { Screen } from "@/components/ui/Screen";
+import { SkeletonCards } from "@/components/ui/Skeleton";
 import { colors } from "@/constants/colors";
 import { fonts, fontSize } from "@/constants/typography";
-import { Screen } from "@/components/ui/Screen";
-import { Card } from "@/components/ui/Card";
-import { Avatar } from "@/components/ui/Avatar";
-import { StatCard } from "@/components/dashboard/StatCard";
-import { ActiveDeliveryCard } from "@/components/dashboard/ActiveDeliveryCard";
-import { DeliveryCard } from "@/components/delivery/DeliveryCard";
-import { WeeklyDeliveriesChart } from "@/components/dashboard/WeeklyDeliveriesChart";
-import { Button } from "@/components/ui/Button";
+import { useHomeDeliveries } from "@/features/deliveries/useHomeDeliveries";
 import { useAuthStore } from "@/store/authStore";
-import { useDeliveries } from "@/features/deliveries/useDeliveries";
-import { useActiveDelivery } from "@/features/deliveries/useActiveDelivery";
-import { ridersApi } from "@/api/endpoints/riders.api";
+import { useNotificationStore } from "@/store/notificationStore";
+import { useRequestStore } from "@/store/requestStore";
 
-export default function DashboardScreen() {
-  const rider = useAuthStore((s) => s.rider);
-  const { availableOffers, isLoading, fetchOffers } = useDeliveries();
-  const { activeDelivery, accept, reject, isUpdating } = useActiveDelivery();
-  const [isAvailable, setIsAvailable] = useState(rider?.isAvailable ?? false);
-  const [avgDeliveryTime, setAvgDeliveryTime] = useState<number | null>(null);
-  const [weeklyData, setWeeklyData] = useState<{ day: string; count: number }[]>([]);
+export default function HomeScreen() {
+  const customer = useAuthStore((s) => s.customer);
+  const unread = useNotificationStore((s) => s.unread);
+  const openRequest = useRequestStore((s) => s.open);
+  const { deliveries, error, reload } = useHomeDeliveries();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const isFocused = useIsFocused();
 
-  useEffect(() => {
-    ridersApi.getPerformance().then(({ data }) => setAvgDeliveryTime(data.data.averageDeliveryTimeMinutes));
-    ridersApi.getWeeklyDeliveries().then(({ data }) => setWeeklyData(data.data));
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload]),
+  );
 
-  const toggleAvailability = async (value: boolean) => {
-    setIsAvailable(value);
-    await ridersApi.updateAvailability({ isAvailable: value }).catch(() => setIsAvailable(!value));
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await reload();
+    setIsRefreshing(false);
   };
 
-  const onRefresh = useCallback(() => {
-    fetchOffers();
-  }, [fetchOffers]);
+  if (!customer) return null;
+
+  const handleSend = () => {
+    openRequest(customer);
+    router.push("/send");
+  };
+
+  const sections = deliveries
+    ? [
+        { title: "Going on now", items: deliveries.active },
+        { title: "Recent", items: deliveries.recent },
+      ].filter(({ items }) => items.length > 0)
+    : [];
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={colors.primary} />}>
-      <View style={styles.headerRow}>
-        <View style={styles.headerLeft}>
-          <Avatar
-            name={rider?.name ?? "Rider"}
-            photoUrl={rider?.photoUrl}
-            size={44}
-            onPress={() => router.push("/(tabs)/profile")}
-          />
-          <View>
-            <Text style={styles.greeting}>Hi, {rider?.name?.split(" ")[0] ?? "Rider"}</Text>
-            <Text style={styles.subGreeting}>{isAvailable ? "You're online" : "You're offline"}</Text>
-          </View>
-        </View>
-        <Switch
-          value={isAvailable}
-          onValueChange={toggleAvailability}
-          trackColor={{ false: colors.border, true: colors.primary }}
-        />
-      </View>
+    <Screen
+      hasBlueTop
+      contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={colors.surface} />
+      }
+    >
+      {isFocused && <StatusBar style="light" />}
+      <HomeHeader name={customer.name} unread={unread} onSend={handleSend} />
+      <ErrorBanner message={error} />
 
-      {activeDelivery ? <ActiveDeliveryCard delivery={activeDelivery} /> : null}
-
-      <View style={styles.statsGrid}>
-        <StatCard value={rider?.totalDeliveriesCompleted ?? 0} label="Completed" />
-        <StatCard value={`${rider?.successRate ?? 0}%`} label="Success Rate" />
-        <StatCard value={rider?.activeDeliveriesCount ?? 0} label="Active" />
-        <StatCard value={`${avgDeliveryTime ?? "—"}${avgDeliveryTime ? "m" : ""}`} label="Avg. Time" />
-      </View>
-
-      <Card style={{ marginBottom: 24 }}>
-        <Text style={styles.sectionTitle}>This Week</Text>
-        {weeklyData.length > 0 ? (
-          <WeeklyDeliveriesChart data={weeklyData} />
-        ) : (
-          <ActivityIndicator color={colors.primary} style={{ paddingVertical: 20 }} />
-        )}
-      </Card>
-
-      <Text style={styles.sectionTitle}>Available Deliveries</Text>
-
-      {isLoading && availableOffers.length === 0 ? (
-        <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
-      ) : availableOffers.length === 0 ? (
-        <Card>
-          <Text style={styles.emptyText}>No delivery requests nearby right now.</Text>
-        </Card>
-      ) : (
-        availableOffers.map((offer) => (
-          <Card key={offer.id} style={{ marginBottom: 12 }}>
-            <DeliveryCard delivery={offer} />
-            <View style={styles.offerActions}>
-              <Button label="Reject" variant="outline" onPress={() => reject(offer.id)} disabled={isUpdating} style={{ flex: 1 }} />
-              <Button label="Accept" onPress={() => accept(offer.id)} disabled={isUpdating} style={{ flex: 1 }} />
-            </View>
-          </Card>
-        ))
+      {!customer.isEmailVerified && (
+        <Pressable
+          style={styles.emailCard}
+          onPress={() => router.push("/verify-email")}
+          accessibilityRole="button"
+        >
+          <Ionicons name="mail-unread-outline" size={20} color={colors.warning} />
+          <Text style={styles.emailText}>Confirm your email to protect your account</Text>
+          <Text style={styles.emailLink}>Confirm</Text>
+        </Pressable>
       )}
+
+      {!deliveries && !error && <SkeletonCards count={2} />}
+      {deliveries && sections.length === 0 && (
+        <Card>
+          <EmptyState
+            icon="cube-outline"
+            title="No deliveries yet"
+            message="Send your first parcel and follow it here, live."
+          />
+        </Card>
+      )}
+      {sections.map(({ title, items }) => (
+        <Reveal key={title} style={styles.section}>
+          <Text style={styles.sectionTitle}>{title}</Text>
+          {items.map((delivery) => (
+            <DeliveryCard key={delivery.id} delivery={delivery} />
+          ))}
+        </Reveal>
+      ))}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
-  headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
-  greeting: { fontFamily: fonts.bold, fontSize: fontSize.xl, color: colors.textPrimary },
-  subGreeting: { fontFamily: fonts.regular, fontSize: fontSize.sm, color: colors.textSecondary, marginTop: 2 },
-  statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 20 },
-  sectionTitle: { fontFamily: fonts.semiBold, fontSize: fontSize.base, color: colors.textPrimary, marginBottom: 12 },
-  emptyText: { fontFamily: fonts.regular, fontSize: fontSize.sm, color: colors.textSecondary, textAlign: "center", paddingVertical: 12 },
-  offerActions: { flexDirection: "row", gap: 8, marginTop: 12 },
+  content: { paddingBottom: 28 },
+  section: { marginBottom: 12 },
+  sectionTitle: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.lg,
+    color: colors.textPrimary,
+    marginBottom: 12,
+  },
+  emailCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 14,
+    marginBottom: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: `${colors.warning}66`,
+    backgroundColor: `${colors.warning}14`,
+  },
+  emailText: { flex: 1, fontFamily: fonts.medium, fontSize: fontSize.sm, color: colors.textPrimary },
+  emailLink: { fontFamily: fonts.bold, fontSize: fontSize.sm, color: colors.primary },
 });

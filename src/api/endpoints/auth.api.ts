@@ -1,61 +1,38 @@
 import { apiClient } from "@/api/client";
-import { config } from "@/constants/config";
-import { fakeAxiosResponse } from "@/api/mock/mockData";
+import type { RawCustomer } from "@/api/endpoints/customers.api";
 import type { ApiResponse } from "@/api/types/common.types";
-import type { RiderRegistrationPayload } from "@/api/types/rider.types";
+import type { SessionTokens } from "@/services/session.service";
+
+export interface RegistrationPayload {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+}
+
+export interface AuthResponse extends SessionTokens {
+  /** Null for rider and business accounts. */
+  user: { id: string; role: string; customer: RawCustomer | null };
+}
 
 export const authApi = {
-  login: (payload: { phoneOrEmail: string; password: string }) => {
-    if (config.useMockApi) {
-      return fakeAxiosResponse<ApiResponse<{ accessToken: string; refreshToken: string }>>({
-        success: true,
-        data: { accessToken: "mock_access_token", refreshToken: "mock_refresh_token" },
-      });
-    }
-    return apiClient.post<ApiResponse<{ accessToken: string; refreshToken: string }>>(
-      "/auth/login",
-      payload
-    );
-  },
+  login: (payload: { phoneOrEmail: string; password: string }) =>
+    apiClient.post<ApiResponse<AuthResponse>>("/auth/login", payload),
 
-  register: (payload: RiderRegistrationPayload) => {
-    if (config.useMockApi) {
-      return fakeAxiosResponse<ApiResponse<{ userId: string }>>({
-        success: true,
-        data: { userId: "mock_user_id" },
-      });
-    }
-    return apiClient.post<ApiResponse<{ userId: string }>>("/auth/register", payload);
-  },
+  register: (payload: RegistrationPayload) =>
+    apiClient.post<ApiResponse<AuthResponse>>("/auth/register/customer", payload),
 
-  verifyOtp: (payload: { userId: string; code: string }) => {
-    if (config.useMockApi) {
-      return fakeAxiosResponse<ApiResponse<{ verified: boolean }>>({
-        success: true,
-        data: { verified: true },
-      });
-    }
-    return apiClient.post<ApiResponse<{ verified: boolean }>>("/auth/verify-otp", payload);
-  },
+  sendEmailCode: () => apiClient.post<ApiResponse<null>>("/auth/verify-email/request"),
 
-  requestPasswordReset: (payload: { phoneOrEmail: string }) => {
-    if (config.useMockApi) {
-      return fakeAxiosResponse<ApiResponse<null>>({ success: true, data: null });
-    }
-    return apiClient.post<ApiResponse<null>>("/auth/password-reset/request", payload);
-  },
+  verifyEmail: (code: string) =>
+    apiClient.post<ApiResponse<{ verified: boolean }>>("/auth/verify-email", { code }),
 
-  resetPassword: (payload: { token: string; newPassword: string }) => {
-    if (config.useMockApi) {
-      return fakeAxiosResponse<ApiResponse<null>>({ success: true, data: null });
-    }
-    return apiClient.post<ApiResponse<null>>("/auth/password-reset/confirm", payload);
-  },
+  requestPasswordReset: (phoneOrEmail: string) =>
+    apiClient.post<ApiResponse<null>>("/auth/password-reset/request", { phoneOrEmail }),
 
-  logout: () => {
-    if (config.useMockApi) {
-      return fakeAxiosResponse<ApiResponse<null>>({ success: true, data: null });
-    }
-    return apiClient.post<ApiResponse<null>>("/auth/logout");
-  },
+  resetPassword: (payload: { phoneOrEmail: string; code: string; newPassword: string }) =>
+    apiClient.post<ApiResponse<null>>("/auth/password-reset/confirm", payload),
+
+  logout: (expoPushToken: string | null) =>
+    apiClient.post<ApiResponse<null>>("/auth/logout", expoPushToken ? { expoPushToken } : {}),
 };

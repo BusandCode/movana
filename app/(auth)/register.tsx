@@ -1,67 +1,78 @@
 import { useState } from "react";
-import { View, Text, TextInput, StyleSheet, Alert } from "react-native";
-import { router, Link } from "expo-router";
-import { colors } from "@/constants/colors";
-import { Screen } from "@/components/ui/Screen";
+import { Image, StyleSheet, Text, View } from "react-native";
+import { Link } from "expo-router";
+import type { RegistrationPayload } from "@/api/endpoints/auth.api";
 import { Button } from "@/components/ui/Button";
-import { authApi } from "@/api/endpoints/auth.api";
-import type { RiderRegistrationPayload } from "@/api/types/rider.types";
-
-const VEHICLE_TYPES = ["bike", "motorcycle", "car", "van"] as const;
+import { Field, PhoneField } from "@/components/ui/Field";
+import { ErrorBanner } from "@/components/ui/Notice";
+import { Screen } from "@/components/ui/Screen";
+import { colors } from "@/constants/colors";
+import { fonts, fontSize } from "@/constants/typography";
+import { useAuth } from "@/features/auth/useAuth";
+import { check, registerSchema } from "@/utils/validators";
 
 export default function RegisterScreen() {
-  const [form, setForm] = useState<RiderRegistrationPayload>({
+  const [form, setForm] = useState<RegistrationPayload>({
     name: "",
     email: "",
     phone: "",
     password: "",
-    vehicleType: "motorcycle",
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { register, isSubmitting, error, setError } = useAuth();
 
-  const update = (key: keyof RiderRegistrationPayload, value: string) =>
-    setForm((f) => ({ ...f, [key]: value }));
+  const update = (change: Partial<RegistrationPayload>) => {
+    setError(null);
+    setForm((current) => ({ ...current, ...change }));
+  };
 
-  const handleRegister = async () => {
-    if (!form.name || !form.email || !form.phone || !form.password) {
-      Alert.alert("Missing info", "Please fill in every field.");
-      return;
-    }
-    setIsSubmitting(true);
-    try {
-      const { data } = await authApi.register(form);
-      router.push({ pathname: "/(auth)/verify-otp", params: { userId: data.data.userId, phone: form.phone } });
-    } catch (err: any) {
-      Alert.alert("Registration failed", err?.response?.data?.message ?? "Please try again.");
-    } finally {
-      setIsSubmitting(false);
-    }
+  const handleRegister = () => {
+    const { values, problem } = check(registerSchema, form);
+    if (!values) return setError(problem);
+    register(values);
   };
 
   return (
     <Screen contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Create Rider Account</Text>
-      <Text style={styles.subtitle}>Join Movana and start earning on your schedule.</Text>
-
-      <Field label="Full Name" value={form.name} onChangeText={(v) => update("name", v)} placeholder="Chidinma Okafor" />
-      <Field label="Email" value={form.email} onChangeText={(v) => update("email", v)} placeholder="you@example.com" keyboardType="email-address" />
-      <Field label="Phone Number" value={form.phone} onChangeText={(v) => update("phone", v)} placeholder="08012345678" keyboardType="phone-pad" />
-      <Field label="Password" value={form.password} onChangeText={(v) => update("password", v)} placeholder="••••••••" secureTextEntry />
-
-      <Text style={styles.label}>Vehicle Type</Text>
-      <View style={styles.vehicleRow}>
-        {VEHICLE_TYPES.map((type) => (
-          <Text
-            key={type}
-            onPress={() => update("vehicleType", type)}
-            style={[styles.vehicleChip, form.vehicleType === type && styles.vehicleChipActive]}
-          >
-            {type}
-          </Text>
-        ))}
+      <View style={styles.header}>
+        <Image
+          source={require("../../assets/images/movana.png")}
+          style={styles.logo}
+          resizeMode="contain"
+        />
+        <Text style={styles.title}>Create Your Account</Text>
+        <Text style={styles.subtitle}>Send parcels and follow them live.</Text>
       </View>
 
-      <Button label="Continue" onPress={handleRegister} isLoading={isSubmitting} style={{ marginTop: 28 }} />
+      <Field
+        label="Full Name"
+        value={form.name}
+        onChangeText={(name) => update({ name })}
+        placeholder="Chidinma Okafor"
+        autoComplete="name"
+      />
+      <Field
+        label="Email"
+        value={form.email}
+        onChangeText={(email) => update({ email })}
+        placeholder="you@example.com"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+      />
+      <PhoneField label="Phone Number" value={form.phone} onChangeText={(phone) => update({ phone })} />
+      <Field
+        label="Password"
+        value={form.password}
+        onChangeText={(password) => update({ password })}
+        placeholder="••••••••"
+        secureTextEntry
+        autoComplete="new-password"
+      />
+
+      <View style={styles.submit}>
+        <ErrorBanner message={error} />
+        <Button label="Continue" onPress={handleRegister} isLoading={isSubmitting} />
+      </View>
 
       <Link href="/(auth)/login" style={styles.loginLink}>
         <Text style={styles.loginText}>
@@ -72,66 +83,47 @@ export default function RegisterScreen() {
   );
 }
 
-function Field(props: {
-  label: string;
-  value: string;
-  onChangeText: (v: string) => void;
-  placeholder: string;
-  secureTextEntry?: boolean;
-  keyboardType?: "default" | "email-address" | "phone-pad";
-}) {
-  return (
-    <View>
-      <Text style={styles.label}>{props.label}</Text>
-      <TextInput
-        style={styles.input}
-        value={props.value}
-        onChangeText={props.onChangeText}
-        placeholder={props.placeholder}
-        placeholderTextColor={colors.textSecondary}
-        secureTextEntry={props.secureTextEntry}
-        keyboardType={props.keyboardType ?? "default"}
-        autoCapitalize="none"
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  container: { padding: 24, flexGrow: 1 },
-  title: { fontFamily: "Manrope_700Bold", fontSize: 24, color: colors.primaryDark, marginTop: 40 },
-  subtitle: { fontFamily: "Manrope_400Regular", fontSize: 14, color: colors.textSecondary, marginTop: 6, marginBottom: 24 },
-  label: { fontFamily: "Manrope_500Medium", fontSize: 13, color: colors.textPrimary, marginTop: 16, marginBottom: 6 },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontFamily: "Manrope_400Regular",
-    fontSize: 15,
-    backgroundColor: colors.surface,
+  container: {
+    padding: 24,
+    paddingTop: 32,
+    flexGrow: 1,
+    backgroundColor: colors.background,
+  },
+  header: {
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 26,
+  },
+  logo: {
+    width: 140,
+    height: 80,
+  },
+  title: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.lg,
     color: colors.textPrimary,
+    textAlign: "center",
   },
-  vehicleRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  vehicleChip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    fontFamily: "Manrope_500Medium",
-    fontSize: 13,
+  subtitle: {
+    fontFamily: fonts.regular,
+    fontSize: fontSize.sm,
     color: colors.textSecondary,
-    overflow: "hidden",
-    textTransform: "capitalize",
+    textAlign: "center",
   },
-  vehicleChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-    color: colors.surface,
+  submit: { marginTop: 28 },
+  loginLink: {
+    marginTop: 28,
+    alignSelf: "center",
+    paddingVertical: 10,
   },
-  loginLink: { marginTop: 24, alignSelf: "center", paddingVertical: 15 },
-  loginText: { fontFamily: "Manrope_400Regular", color: colors.textSecondary, fontSize: 14 },
-  loginHighlight: { fontFamily: "Manrope_600SemiBold", color: colors.primary },
+  loginText: {
+    fontFamily: fonts.regular,
+    color: colors.textSecondary,
+    fontSize: fontSize.base,
+  },
+  loginHighlight: {
+    fontFamily: fonts.semiBold,
+    color: colors.primary,
+  },
 });

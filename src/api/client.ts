@@ -1,34 +1,47 @@
-import axios from "axios";
-import * as SecureStore from "expo-secure-store";
+import axios, { AxiosHeaders, isAxiosError, type InternalAxiosRequestConfig } from "axios";
+import { toApiError } from "@/api/errors";
 import { config } from "@/constants/config";
+import { sessionService } from "@/services/session.service";
+
+type RetriableRequest = InternalAxiosRequestConfig & { isRetry?: boolean };
+
+// These answer 401 for a wrong password, not for an old token.
+const SIGNED_OUT_PATHS = ["/auth/login", "/auth/register", "/auth/password-reset"];
 
 export const apiClient = axios.create({
   baseURL: config.apiBaseUrl,
-  timeout: 15000,
-  headers: {
-    "Content-Type": "application/json",
-  },
+  timeout: 30_000,
+  headers: { "Content-Type": "application/json" },
 });
 
-// Attach auth token to every outgoing request
-apiClient.interceptors.request.use(async (requestConfig) => {
-  const token = await SecureStore.getItemAsync("movana_access_token");
-  if (token) {
-    requestConfig.headers.Authorization = `Bearer ${token}`;
+apiClient.interceptors.request.use(async (request: RetriableRequest) => {
+  if (!request.isRetry) {
+    const token = await sessionService.getToken();
+    if (token) request.headers.set("Authorization", `Bearer ${token}`);
   }
-  return requestConfig;
+  return request;
 });
 
-// Global error handling — surface clean messages, not raw technical errors (NFR-026)
-apiClient.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    if (error.response?.status === 401) {
-      await SecureStore.deleteItemAsync("movana_access_token");
-      // TODO: route to (auth)/login when a global navigation ref is wired up
-    }
-    const message =
-      error.response?.data?.message ?? "Something went wrong. Please try again.";
-    return Promise.reject(new Error(message));
+apiClient.interceptors.response.use(undefined, async (error: unknown) => {
+  const request = isAxiosError(error) ? (error.config as RetriableRequest | undefined) : undefined;
+  const isOldToken =
+    isAxiosError(error) &&
+    error.response?.status === 401 &&
+    request &&
+    !request.isRetry &&
+    !SIGNED_OUT_PATHS.some((path) => request.url?.startsWith(path));
+  if (!isOldToken) throw toApiError(error);
+
+  let token: string | null;
+  try {
+    token = await sessionService.renew();
+  } catch (renewError) {
+    throw toApiError(renewError);
   }
-);
+  if (!token) throw toApiError(error);
+
+  const headers = AxiosHeaders.from(request.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  const retry: RetriableRequest = { ...request, headers, isRetry: true };
+  return apiClient.request(retry);
+});

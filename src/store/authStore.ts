@@ -1,35 +1,19 @@
 import { create } from "zustand";
-import { secureStorage, STORAGE_KEYS } from "@/services/storage.service";
-import type { RiderProfile } from "@/types/rider";
+import { sessionService } from "@/services/session.service";
+import type { CustomerProfile } from "@/types/customer";
 
 interface AuthState {
-  rider: RiderProfile | null;
+  customer: CustomerProfile | null;
   isAuthenticated: boolean;
-  isLoading: boolean;
-  setRider: (rider: RiderProfile) => void;
-  setTokens: (accessToken: string, refreshToken: string) => Promise<void>;
-  logout: () => Promise<void>;
-  setLoading: (loading: boolean) => void;
+  setCustomer: (customer: CustomerProfile) => void;
+  signedOut: () => void;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
-  rider: null,
+  customer: null,
   isAuthenticated: false,
-  isLoading: true,
-
-  setRider: (rider) => set({ rider, isAuthenticated: true }),
-
-  setTokens: async (accessToken, refreshToken) => {
-    await secureStorage.set(STORAGE_KEYS.ACCESS_TOKEN, accessToken);
-    await secureStorage.set(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
-    set({ isAuthenticated: true });
-  },
-
-  logout: async () => {
-    await secureStorage.remove(STORAGE_KEYS.ACCESS_TOKEN);
-    await secureStorage.remove(STORAGE_KEYS.REFRESH_TOKEN);
-    set({ rider: null, isAuthenticated: false });
-  },
-
-  setLoading: (isLoading) => set({ isLoading }),
+  setCustomer: (customer) => set({ customer, isAuthenticated: true }),
+  signedOut: () => set({ customer: null, isAuthenticated: false }),
 }));
+
+sessionService.setEndedHandler(() => useAuthStore.getState().signedOut());

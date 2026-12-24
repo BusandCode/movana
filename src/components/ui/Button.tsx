@@ -1,73 +1,95 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, ViewStyle } from "react-native";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  type StyleProp,
+  Text,
+  type TextStyle,
+  type ViewStyle,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { PressableScale } from "@/components/motion/PressableScale";
 import { colors } from "@/constants/colors";
 import { fonts, fontSize } from "@/constants/typography";
 
 interface ButtonProps {
   label: string;
   onPress: () => void;
-  variant?: "primary" | "secondary" | "outline" | "danger";
+  variant?: "primary" | "secondary" | "outline" | "danger" | "light";
+  size?: "default" | "small";
+  icon?: keyof typeof Ionicons.glyphMap;
   isLoading?: boolean;
   disabled?: boolean;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
+  textStyle?: StyleProp<TextStyle>;
 }
 
 export function Button({
   label,
   onPress,
   variant = "primary",
+  size = "default",
+  icon,
   isLoading = false,
   disabled = false,
   style,
+  textStyle,
 }: ButtonProps) {
   const isDisabled = disabled || isLoading;
+  const color = variant === "outline" || variant === "light" ? colors.primary : colors.surface;
 
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       disabled={isDisabled}
-      style={({ pressed }) => [
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isDisabled, busy: isLoading }}
+      containerStyle={style}
+      style={[
         styles.base,
+        size === "small" && styles.baseSmall,
         variantStyles[variant],
         isDisabled && styles.disabled,
-        pressed && !isDisabled && styles.pressed,
-        style,
       ]}
     >
       {isLoading ? (
-        <ActivityIndicator color={variant === "outline" ? colors.primary : colors.surface} />
+        <ActivityIndicator color={color} />
       ) : (
-        <Text style={[styles.label, variant === "outline" && { color: colors.primary }]}>
-          {label}
-        </Text>
+        <>
+          {icon && <Ionicons name={icon} size={size === "small" ? 16 : 20} color={color} />}
+          <Text style={[styles.label, size === "small" && styles.labelSmall, { color }, textStyle]}>
+            {label}
+          </Text>
+        </>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    height: 52,
-    borderRadius: 12,
+    height: 54,
+    borderRadius: 16,
+    flexDirection: "row",
+    gap: 8,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,
   },
-  label: {
-    fontFamily: fonts.semiBold,
-    fontSize: fontSize.base,
-    color: colors.surface,
-  },
+  baseSmall: { height: 46, borderRadius: 14, paddingHorizontal: 14 },
+  label: { fontFamily: fonts.bold, fontSize: fontSize.base },
+  labelSmall: { fontSize: fontSize.sm },
   disabled: { opacity: 0.5 },
-  pressed: { opacity: 0.85 },
 });
 
 const variantStyles: Record<NonNullable<ButtonProps["variant"]>, ViewStyle> = {
   primary: { backgroundColor: colors.primary },
   secondary: { backgroundColor: colors.primaryDark },
   danger: { backgroundColor: colors.error },
+  /** For blue backgrounds. */
+  light: { backgroundColor: colors.surface },
   outline: {
-    backgroundColor: "transparent",
+    backgroundColor: `${colors.primary}0D`,
     borderWidth: 1.5,
-    borderColor: colors.primary,
+    borderColor: `${colors.primary}33`,
   },
 };

@@ -1,140 +1,54 @@
 import { apiClient } from "@/api/client";
-import { config } from "@/constants/config";
-import {
-  fakeAxiosResponse,
-  MOCK_OFFERS,
-  MOCK_ACTIVE_DELIVERY,
-  MOCK_HISTORY,
-} from "@/api/mock/mockData";
 import type { ApiResponse, PaginatedResponse } from "@/api/types/common.types";
-import type {
-  AcceptRejectPayload,
-  DeliveryRequestOffer,
-  SubmitProofOfDeliveryPayload,
-  UpdateDeliveryStatusPayload,
-} from "@/api/types/delivery.types";
-import type { Delivery, DeliveryStatusHistoryEntry } from "@/types/delivery";
-import type { DeliveryStatusType } from "@/constants/deliveryStatus";
+import type { ContactPoint, Coordinates, Delivery, DeliveryType } from "@/types/delivery";
 
-// In-memory mock state so accept/reject/status changes feel real while clicking through.
-// Resets on app reload. Swap config.useMockApi to false once the backend is live.
-let mockOffers: DeliveryRequestOffer[] = [...MOCK_OFFERS];
-let mockActive: Delivery | null = MOCK_ACTIVE_DELIVERY;
+export interface Quote {
+  distanceKm: number;
+  fees: Record<DeliveryType, number>;
+}
+
+export interface DeliveryRequest {
+  /** One per request, so a repeated tap or a retry can't make two deliveries. */
+  requestKey: string;
+  pickup: ContactPoint;
+  dropoff: ContactPoint;
+  description: string;
+  quantity: number;
+  deliveryType: DeliveryType;
+  /** The price shown to the customer. The server refuses if it isn't the real one. */
+  fee: number;
+}
+
+export interface DeliveryFilter {
+  state?: "active" | "past";
+  outcome?: "delivered" | "cancelled";
+  /** Part of a tracking number, a name or an address. */
+  search?: string;
+}
+
+const PATH = "/customers/me/deliveries";
+const toStop = ({ coordinates, ...rest }: ContactPoint) => ({ ...rest, ...coordinates });
 
 export const deliveriesApi = {
-  getAvailableOffers: () => {
-    if (config.useMockApi) {
-      return fakeAxiosResponse<ApiResponse<DeliveryRequestOffer[]>>({
-        success: true,
-        data: mockOffers,
-      });
-    }
-    return apiClient.get<ApiResponse<DeliveryRequestOffer[]>>("/deliveries/offers");
-  },
+  getPage: (page: number, { search, ...filter }: DeliveryFilter, pageSize = 20) =>
+    apiClient.get<PaginatedResponse<Delivery>>(PATH, {
+      params: { page, pageSize, ...filter, search: search || undefined },
+    }),
 
-  getActive: () => {
-    if (config.useMockApi) {
-      return fakeAxiosResponse<ApiResponse<Delivery | null>>({
-        success: true,
-        data: mockActive,
-      });
-    }
-    return apiClient.get<ApiResponse<Delivery | null>>("/deliveries/active");
-  },
+  getById: (id: string) => apiClient.get<ApiResponse<Delivery>>(`/deliveries/${id}`),
 
-  getHistory: (page = 1, pageSize = 20) => {
-    if (config.useMockApi) {
-      return fakeAxiosResponse<PaginatedResponse<Delivery>>({
-        success: true,
-        data: MOCK_HISTORY,
-        pagination: { page, pageSize, total: MOCK_HISTORY.length, totalPages: 1 },
-      });
-    }
-    return apiClient.get<PaginatedResponse<Delivery>>("/deliveries/history", {
-      params: { page, pageSize },
-    });
-  },
+  /** The six digits the receiver reads out to the rider. */
+  getCode: (id: string) => apiClient.get<ApiResponse<{ code: string }>>(`/deliveries/${id}/code`),
 
-  getById: (deliveryId: string) => {
-    if (config.useMockApi) {
-      const found =
-        [...mockOffers, mockActive, ...MOCK_HISTORY].find((d) => d?.id === deliveryId) ??
-        mockActive ??
-        MOCK_HISTORY[0];
-      return fakeAxiosResponse<ApiResponse<Delivery>>({ success: true, data: found as Delivery });
-    }
-    return apiClient.get<ApiResponse<Delivery>>(`/deliveries/${deliveryId}`);
-  },
+  getQuote: (pickup: Coordinates, dropoff: Coordinates) =>
+    apiClient.post<ApiResponse<Quote>>(`${PATH}/quote`, { pickup, dropoff }),
 
-  getStatusHistory: (deliveryId: string) => {
-    if (config.useMockApi) {
-      return fakeAxiosResponse<ApiResponse<DeliveryStatusHistoryEntry[]>>({
-        success: true,
-        data: [
-          { status: "PENDING", timestamp: new Date(Date.now() - 3600_000).toISOString() },
-          { status: "RIDER_ASSIGNED", timestamp: new Date(Date.now() - 3000_000).toISOString() },
-          { status: "ACCEPTED", timestamp: new Date(Date.now() - 2700_000).toISOString() },
-          { status: "PICKED_UP", timestamp: new Date(Date.now() - 1800_000).toISOString() },
-          { status: "IN_TRANSIT", timestamp: new Date(Date.now() - 900_000).toISOString() },
-        ],
-      });
-    }
-    return apiClient.get<ApiResponse<DeliveryStatusHistoryEntry[]>>(
-      `/deliveries/${deliveryId}/status-history`
-    );
-  },
+  request: ({ pickup, dropoff, ...rest }: DeliveryRequest) =>
+    apiClient.post<ApiResponse<Delivery>>(PATH, {
+      ...rest,
+      pickup: toStop(pickup),
+      dropoff: toStop(dropoff),
+    }),
 
-  accept: (payload: AcceptRejectPayload) => {
-    if (config.useMockApi) {
-      const offer = mockOffers.find((o) => o.id === payload.deliveryId);
-      if (offer) {
-        mockActive = { ...offer, status: "RIDER_ASSIGNED" };
-        mockOffers = mockOffers.filter((o) => o.id !== payload.deliveryId);
-      }
-      return fakeAxiosResponse<ApiResponse<Delivery>>({
-        success: true,
-        data: mockActive as Delivery,
-      });
-    }
-    return apiClient.post<ApiResponse<Delivery>>(`/deliveries/${payload.deliveryId}/accept`);
-  },
-
-  reject: (payload: AcceptRejectPayload) => {
-    if (config.useMockApi) {
-      mockOffers = mockOffers.filter((o) => o.id !== payload.deliveryId);
-      return fakeAxiosResponse<ApiResponse<null>>({ success: true, data: null });
-    }
-    return apiClient.post<ApiResponse<null>>(`/deliveries/${payload.deliveryId}/reject`);
-  },
-
-  updateStatus: (payload: UpdateDeliveryStatusPayload) => {
-    if (config.useMockApi) {
-      if (mockActive && mockActive.id === payload.deliveryId) {
-        mockActive = { ...mockActive, status: payload.status as DeliveryStatusType };
-        if (["DELIVERED", "FAILED", "CANCELLED"].includes(payload.status)) {
-          const completed = mockActive;
-          mockActive = null;
-          return fakeAxiosResponse<ApiResponse<Delivery>>({ success: true, data: completed });
-        }
-      }
-      return fakeAxiosResponse<ApiResponse<Delivery>>({
-        success: true,
-        data: mockActive as Delivery,
-      });
-    }
-    return apiClient.patch<ApiResponse<Delivery>>(
-      `/deliveries/${payload.deliveryId}/status`,
-      payload
-    );
-  },
-
-  submitProofOfDelivery: (payload: SubmitProofOfDeliveryPayload) => {
-    if (config.useMockApi) {
-      return fakeAxiosResponse<ApiResponse<null>>({ success: true, data: null });
-    }
-    return apiClient.post<ApiResponse<null>>(
-      `/deliveries/${payload.deliveryId}/proof-of-delivery`,
-      payload.proof
-    );
-  },
+  cancel: (id: string) => apiClient.post<ApiResponse<Delivery>>(`${PATH}/${id}/cancel`),
 };

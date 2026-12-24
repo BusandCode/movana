@@ -1,34 +1,42 @@
 import { StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useGlide } from "@/components/motion/motion";
+import { PulseDot } from "@/components/motion/PulseDot";
 import { colors } from "@/constants/colors";
+import {
+  ACTIVE_STATUS_ORDER,
+  deliveryStatusLabel,
+  type DeliveryStatusType,
+  stepIndex,
+} from "@/constants/deliveryStatus";
 import { fonts, fontSize } from "@/constants/typography";
-import { ACTIVE_STATUS_ORDER, deliveryStatusLabel, type DeliveryStatusType } from "@/constants/deliveryStatus";
 
+/** The steps of a delivery. The line fills down to the current one. */
 export function DeliveryTimeline({ currentStatus }: { currentStatus: DeliveryStatusType }) {
-  const currentIndex = ACTIVE_STATUS_ORDER.indexOf(currentStatus);
+  const current = stepIndex(currentStatus);
+  const reached = useGlide(Math.max(current, 0), 900);
+  const last = ACTIVE_STATUS_ORDER.length - 1;
 
   return (
     <View>
       {ACTIVE_STATUS_ORDER.map((status, index) => {
-        const isComplete = index <= currentIndex;
-        const isCurrent = index === currentIndex;
-
+        const isDone = index < current || current === last;
+        const isCurrent = index === current && !isDone;
+        const filled = Math.min(Math.max(reached - index, 0), 1);
         return (
-          <View key={status} style={styles.row}>
-            <View style={styles.markerColumn}>
-              <View
-                style={[
-                  styles.dot,
-                  isComplete && { backgroundColor: colors.primary, borderColor: colors.primary },
-                  isCurrent && styles.currentDot,
-                ]}
-              />
-              {index < ACTIVE_STATUS_ORDER.length - 1 && (
-                <View
-                  style={[styles.line, isComplete && { backgroundColor: colors.primary }]}
-                />
+          <View key={status} style={[styles.row, index < last && styles.rowTall]}>
+            <View style={styles.markers}>
+              <View style={[styles.dot, isDone && styles.dotDone, isCurrent && styles.dotCurrent]}>
+                {isDone && <Ionicons name="checkmark" size={13} color={colors.surface} />}
+                {isCurrent && <PulseDot color={colors.primary} size={10} />}
+              </View>
+              {index < last && (
+                <View style={styles.line}>
+                  <View style={[styles.lineFilled, { height: `${filled * 100}%` }]} />
+                </View>
               )}
             </View>
-            <Text style={[styles.label, isComplete && styles.labelComplete]}>
+            <Text style={[styles.label, isDone && styles.labelDone, isCurrent && styles.labelCurrent]}>
               {deliveryStatusLabel[status]}
             </Text>
           </View>
@@ -39,23 +47,30 @@ export function DeliveryTimeline({ currentStatus }: { currentStatus: DeliverySta
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", minHeight: 40 },
-  markerColumn: { alignItems: "center", width: 24 },
+  row: { flexDirection: "row" },
+  rowTall: { minHeight: 44 },
+  markers: { alignItems: "center", width: 24 },
   dot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     borderWidth: 2,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  currentDot: { width: 18, height: 18, borderRadius: 9 },
-  line: { flex: 1, width: 2, backgroundColor: colors.border },
+  dotDone: { backgroundColor: colors.primary, borderColor: colors.primary },
+  dotCurrent: { borderColor: colors.primary },
+  line: { flex: 1, width: 3, backgroundColor: colors.border },
+  lineFilled: { width: 3, backgroundColor: colors.primary },
   label: {
     marginLeft: 12,
     fontFamily: fonts.regular,
     fontSize: fontSize.sm,
+    lineHeight: 22,
     color: colors.textSecondary,
   },
-  labelComplete: { fontFamily: fonts.semiBold, color: colors.textPrimary },
+  labelDone: { fontFamily: fonts.medium, color: colors.textPrimary },
+  labelCurrent: { fontFamily: fonts.bold, color: colors.primary },
 });

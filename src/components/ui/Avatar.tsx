@@ -4,9 +4,10 @@ import { fonts } from "@/constants/typography";
 
 interface AvatarProps {
   name: string;
-  photoUrl?: string;
+  photoUrl?: string | null;
   size?: number;
   onPress?: () => void;
+  ring?: boolean;
 }
 
 const PALETTE = [colors.primary, colors.primaryDark, colors.aiAccent, colors.success];
@@ -16,14 +17,15 @@ function colorForName(name: string) {
   return PALETTE[index];
 }
 
-export function Avatar({ name, photoUrl, size = 44, onPress }: AvatarProps) {
-  const initial = name?.trim()?.charAt(0)?.toUpperCase() || "R";
+export function Avatar({ name, photoUrl, size = 44, onPress, ring = false }: AvatarProps) {
+  const initial = name?.trim()?.charAt(0)?.toUpperCase() || "M";
   const dimensionStyle = { width: size, height: size, borderRadius: size / 2 };
+  const ringStyle = ring ? { borderWidth: 2, borderColor: "rgba(255,255,255,0.8)" } : null;
 
   const content = photoUrl ? (
-    <Image source={{ uri: photoUrl }} style={[styles.image, dimensionStyle]} />
+    <Image source={{ uri: photoUrl }} style={[styles.image, dimensionStyle, ringStyle]} />
   ) : (
-    <View style={[styles.fallback, dimensionStyle, { backgroundColor: colorForName(name) }]}>
+    <View style={[styles.fallback, dimensionStyle, ringStyle, { backgroundColor: colorForName(name) }]}>
       <Text style={[styles.initial, { fontSize: size * 0.42 }]}>{initial}</Text>
     </View>
   );

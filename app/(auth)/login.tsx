@@ -1,89 +1,112 @@
-import { useEffect, useState } from "react";
-import { View, Text, TextInput, StyleSheet, Alert } from "react-native";
+import { useState } from "react";
+import { Image, Keyboard, StyleSheet, Text } from "react-native";
 import { Link } from "expo-router";
-import { colors } from "@/constants/colors";
-import { Screen } from "@/components/ui/Screen";
+import { Reveal } from "@/components/motion/Reveal";
 import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Field } from "@/components/ui/Field";
+import { ErrorBanner } from "@/components/ui/Notice";
+import { Screen } from "@/components/ui/Screen";
+import { colors } from "@/constants/colors";
+import { fonts, fontSize } from "@/constants/typography";
 import { useAuth } from "@/features/auth/useAuth";
+import { check, loginSchema } from "@/utils/validators";
 
 export default function LoginScreen() {
-  const [phone, setPhone] = useState("");
+  const [phoneOrEmail, setPhoneOrEmail] = useState("");
   const [password, setPassword] = useState("");
-  const { login, isSubmitting, error } = useAuth();
-
-  useEffect(() => {
-    if (error) Alert.alert("Login failed", error);
-  }, [error]);
+  const { login, isSubmitting, error, setError } = useAuth();
 
   const handleLogin = () => {
-    if (!phone || !password) {
-      Alert.alert("Missing info", "Enter your phone number and password.");
-      return;
-    }
-    login(phone, password);
+    Keyboard.dismiss();
+    const { values, problem } = check(loginSchema, { phoneOrEmail, password });
+    if (!values) return setError(problem);
+    login(values.phoneOrEmail, values.password);
   };
 
   return (
-    <Screen scroll={false} contentContainerStyle={styles.container}>
-      <Text style={styles.brand}>Movana</Text>
-      <Text style={styles.subtitle}>Rider Sign In</Text>
+    <Screen contentContainerStyle={styles.container}>
+      <Image
+        source={require("../../assets/images/movana.png")}
+        style={styles.logo}
+        resizeMode="contain"
+      />
+      <Text style={styles.title}>Welcome Back!</Text>
+      <Text style={styles.subtitle}>Sign in to send a parcel.</Text>
+      <Reveal>
+        <Card style={styles.card}>
+          <ErrorBanner message={error} />
 
-      <View style={styles.form}>
-        <Text style={styles.label}>Phone Number</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="08012345678"
-          keyboardType="phone-pad"
-          value={phone}
-          onChangeText={setPhone}
-          placeholderTextColor={colors.textSecondary}
-        />
+          <Field
+            label="Phone Number or Email"
+            placeholder="08012345678 or you@example.com"
+            value={phoneOrEmail}
+            onChangeText={setPhoneOrEmail}
+            autoCapitalize="none"
+            autoComplete="username"
+          />
+          <Field
+            label="Password"
+            placeholder="••••••••"
+            secureTextEntry
+            value={password}
+            onChangeText={setPassword}
+            autoComplete="current-password"
+            onSubmitEditing={handleLogin}
+          />
+          <Link href="/(auth)/forgot-password" style={styles.forgotLink}>
+            Forgot password?
+          </Link>
 
-        <Text style={styles.label}>Password</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="••••••••"
-          secureTextEntry
-          value={password}
-          onChangeText={setPassword}
-          placeholderTextColor={colors.textSecondary}
-        />
+          <Button
+            label="Sign In"
+            onPress={handleLogin}
+            isLoading={isSubmitting}
+            style={{ marginTop: 8 }}
+          />
+        </Card>
+      </Reveal>
 
-        <Button
-          label="Sign In"
-          onPress={handleLogin}
-          isLoading={isSubmitting}
-          style={{ marginTop: 24 }}
-        />
-
-        <Link href="/(auth)/register" style={styles.registerLink}>
-          <Text style={styles.registerText}>
-            New rider? <Text style={styles.registerHighlight}>Create an account</Text>
-          </Text>
-        </Link>
-      </View>
+      <Link href="/(auth)/register" style={styles.registerLink}>
+        <Text style={styles.registerText}>
+          New to Movana? <Text style={styles.registerHighlight}>Create an account</Text>
+        </Text>
+      </Link>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, justifyContent: "center" },
-  brand: { fontFamily: "Manrope_700Bold", fontSize: 32, color: colors.primaryDark, textAlign: "center" },
-  subtitle: { fontFamily: "Manrope_500Medium", fontSize: 15, color: colors.textSecondary, textAlign: "center", marginTop: 4, marginBottom: 40 },
-  form: { gap: 4 },
-  label: { fontFamily: "Manrope_500Medium", fontSize: 13, color: colors.textPrimary, marginTop: 16, marginBottom: 6 },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontFamily: "Manrope_400Regular",
-    fontSize: 15,
-    backgroundColor: colors.surface,
+  container: {
+    flexGrow: 1,
+    padding: 24,
+    justifyContent: "center",
+    backgroundColor: colors.background,
+  },
+  logo: { width: 290, height: 200, alignSelf: "center" },
+  title: {
+    fontFamily: fonts.extraBold,
+    fontSize: fontSize.xxl,
     color: colors.textPrimary,
+    textAlign: "center",
+    marginTop: -60,
+  },
+  subtitle: {
+    fontFamily: fonts.regular,
+    fontSize: fontSize.base,
+    color: colors.textSecondary,
+    textAlign: "center",
+    marginBottom: 24,
+  },
+  card: { paddingTop: 4, paddingBottom: 20 },
+  forgotLink: {
+    alignSelf: "flex-end",
+    paddingVertical: 12,
+    fontFamily: fonts.semiBold,
+    fontSize: fontSize.sm,
+    color: colors.primary,
   },
   registerLink: { marginTop: 24, alignSelf: "center" },
-  registerText: { fontFamily: "Manrope_400Regular", color: colors.textSecondary, fontSize: 14 },
-  registerHighlight: { fontFamily: "Manrope_600SemiBold", color: colors.primary },
+  registerText: { fontFamily: fonts.regular, color: colors.textSecondary, fontSize: fontSize.base },
+  registerHighlight: { fontFamily: fonts.semiBold, color: colors.primary },
 });

@@ -1,61 +1,71 @@
-import { Redirect, Tabs } from "expo-router";
+import { useEffect } from "react";
+import { Animated, StyleSheet } from "react-native";
+import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { useMotionValue, useReducedMotion } from "@/components/motion/motion";
 import { colors } from "@/constants/colors";
-import { useAuthStore } from "@/store/authStore";
+import { fonts } from "@/constants/typography";
+
+const TABS = [
+  { name: "index", title: "Home", icon: "home" },
+  { name: "deliveries", title: "History", icon: "time" },
+  { name: "profile", title: "Profile", icon: "person" },
+] as const;
+
+type TabIconName = (typeof TABS)[number]["icon"];
+
+/** Fills in and lifts a little when its tab is open. */
+function TabIcon({ icon, isOpen }: { icon: TabIconName; isOpen: boolean }) {
+  const reduced = useReducedMotion();
+  const progress = useMotionValue(isOpen ? 1 : 0);
+
+  useEffect(() => {
+    Animated.spring(progress, {
+      toValue: isOpen ? 1 : 0,
+      speed: reduced ? 1000 : 20,
+      bounciness: reduced ? 0 : 12,
+      useNativeDriver: true,
+    }).start();
+  }, [progress, isOpen, reduced]);
+
+  return (
+    <Animated.View
+      style={{
+        transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }],
+      }}
+    >
+      <Ionicons
+        name={isOpen ? icon : `${icon}-outline`}
+        size={24}
+        color={isOpen ? colors.primary : colors.textSecondary}
+      />
+    </Animated.View>
+  );
+}
 
 export default function TabsLayout() {
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-
-  if (!isAuthenticated) {
-    return <Redirect href="/(auth)/login" />;
-  }
-
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
-        tabBarStyle: { borderTopColor: colors.border, backgroundColor: colors.surface },
-        tabBarLabelStyle: { fontFamily: "Manrope_500Medium", fontSize: 11 },
+        tabBarStyle: styles.bar,
+        tabBarLabelStyle: styles.label,
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "Dashboard",
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? "home" : "home-outline"} color={color} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="deliveries"
-        options={{
-          title: "Deliveries",
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? "cube" : "cube-outline"} color={color} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="earnings"
-        options={{
-          title: "Earnings",
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? "wallet" : "wallet-outline"} color={color} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: "Profile",
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? "person" : "person-outline"} color={color} size={size} />
-          ),
-        }}
-      />
+      {TABS.map(({ name, title, icon }) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{ title, tabBarIcon: ({ focused }) => <TabIcon icon={icon} isOpen={focused} /> }}
+        />
+      ))}
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  bar: { borderTopColor: colors.border, backgroundColor: colors.surface },
+  label: { fontFamily: fonts.semiBold, fontSize: 11 },
+});

@@ -5,49 +5,44 @@ export interface Coordinates {
   longitude: number;
 }
 
-export interface ContactPoint {
-  name: string;
-  phone: string;
+/** Somewhere a customer has picked: a pin, and how they describe it. */
+export interface Place {
   address: string;
   coordinates: Coordinates;
 }
 
-export interface PackageInfo {
-  description: string;
-  quantity: number;
-  weightKg?: number;
-  dimensions?: string;
-  valueNaira?: number;
+export interface ContactPoint extends Place {
+  name: string;
+  phone: string;
+}
+
+export type DeliveryType = "STANDARD" | "EXPRESS";
+
+export interface DeliveryRider {
+  name: string;
+  photoUrl: string | null;
+  vehicleType: string | null;
+  plateNumber: string | null;
+  /** Only while the delivery is going on. */
+  phone: string | null;
+  position: Coordinates | null;
 }
 
 export interface Delivery {
   id: string;
-  trackingId: string; // e.g. LD-2026-000128
+  trackingId: string;
   status: DeliveryStatusType;
   pickup: ContactPoint;
   dropoff: ContactPoint;
-  package: PackageInfo;
-  deliveryType: "standard" | "express" | "same_day";
-  priority: "low" | "normal" | "high";
+  package: { description: string; quantity: number };
+  deliveryType: DeliveryType;
+  /** In naira. */
   fee: number;
-  riderEarnings: number;
   distanceKm: number;
-  etaWindow?: { start: string; end: string };
+  cancelledBy: "customer" | "rider" | null;
+  rider: DeliveryRider | null;
+  /** Only when one delivery is asked for. */
+  proofOfDelivery?: { recipientName: string | null; photoUrl: string | null; capturedAt: string } | null;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface DeliveryStatusHistoryEntry {
-  status: DeliveryStatusType;
-  timestamp: string;
-}
-
-export interface ProofOfDelivery {
-  method: "otp" | "signature" | "photo" | "gps";
-  otpCode?: string;
-  signatureUri?: string;
-  photoUri?: string;
-  recipientName?: string;
-  coordinates?: Coordinates;
-  timestamp: string;
 }
