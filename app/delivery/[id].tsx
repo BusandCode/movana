@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Image, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,6 +6,7 @@ import { deliveriesApi } from "@/api/endpoints/deliveries.api";
 import { errorMessage } from "@/api/errors";
 import { CodeCard } from "@/components/delivery/CodeCard";
 import { DeliveryTimeline } from "@/components/delivery/DeliveryTimeline";
+import { PaymentCard } from "@/components/delivery/PaymentCard";
 import { RiderCard } from "@/components/delivery/RiderCard";
 import { RouteLine } from "@/components/delivery/RouteLine";
 import { RouteMap } from "@/components/map/RouteMap";
@@ -21,18 +22,37 @@ import { canCancel, isFinished } from "@/constants/deliveryStatus";
 import { fonts, fontSize } from "@/constants/typography";
 import { describeProgress } from "@/features/deliveries/describeProgress";
 import { useDelivery } from "@/features/deliveries/useDelivery";
+import { usePayment } from "@/features/deliveries/usePayment";
 import { useSendAgain } from "@/features/deliveries/useSendAgain";
 import { useLiveStore } from "@/store/liveStore";
 import { useRequestStore } from "@/store/requestStore";
+import type { DeliveryPayment } from "@/types/delivery";
 import { formatCurrency, formatDate, formatDistance } from "@/utils/formatters";
 
+function paymentLabel({ isPaid, refund }: DeliveryPayment): string {
+  if (refund === "sent") return "Refunded";
+  if (refund === "on_the_way") return "Refund on its way";
+  return isPaid ? "Paid" : "Not paid";
+}
+
 export default function DeliveryScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, pay: payNow } = useLocalSearchParams<{ id: string; pay?: string }>();
   const { delivery, setDelivery, riderPosition, error, reload } = useDelivery(id);
   const { sendAgain, isSending } = useSendAgain(delivery);
+  const payment = usePayment(delivery, setDelivery);
   const startFrom = useRequestStore((s) => s.startFrom);
   const [isCancelling, setIsCancelling] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Straight from the request form: open the payment page without another tap.
+  const { pay } = payment;
+  const openedFor = useRef<string | null>(null);
+  const isUnpaid = delivery?.status === "CREATED";
+  useEffect(() => {
+    if (payNow !== "now" || !isUnpaid || openedFor.current === id) return;
+    openedFor.current = id;
+    pay();
+  }, [payNow, isUnpaid, id, pay]);
 
   if (!delivery) {
     if (error) return <LoadProblem message={error} onRetry={reload} />;
@@ -62,8 +82,12 @@ export default function DeliveryScreen() {
     }
   };
 
+  const cancelText = delivery.payment?.isPaid
+    ? `You get all of your ${formatCurrency(delivery.fee)} back, because the parcel hasn't been picked up yet.`
+    : "It's free, because the parcel hasn't been picked up yet.";
+
   const handleCancel = () =>
-    Alert.alert("Cancel this delivery?", "It's free, because the parcel hasn't been picked up yet.", [
+    Alert.alert("Cancel this delivery?", cancelText, [
       { text: "Keep it", style: "cancel" },
       { text: "Cancel delivery", style: "destructive", onPress: cancel },
     ]);
@@ -79,7 +103,8 @@ export default function DeliveryScreen() {
     setIsRefreshing(false);
   };
 
-  const footer = !isOver ? undefined : delivery.cancelledBy === "rider" ? (
+  const canAskAgain = ["rider", "no_rider", "unpaid"].includes(delivery.cancelledBy ?? "");
+  const footer = !isOver ? undefined : canAskAgain ? (
     <Button label="Request Again" icon="refresh" onPress={sendAgain} isLoading={isSending} />
   ) : (
     <Button label="Send Again" icon="repeat" variant="outline" onPress={handleSendAgain} />
@@ -120,12 +145,22 @@ export default function DeliveryScreen() {
         </View>
       </View>
 
+      {isUnpaid && (
+        <Reveal>
+          <PaymentCard
+            delivery={delivery}
+            error={payment.error}
+            isOpening={payment.isOpening}
+            onPay={pay}
+          />
+        </Reveal>
+      )}
       {rider && status !== "CANCELLED" && (
         <Reveal>
           <RiderCard rider={rider} />
         </Reveal>
       )}
-      {!isOver && (
+      {!isOver && !isUnpaid && (
         <Reveal index={1}>
           <CodeCard delivery={delivery} />
         </Reveal>
@@ -145,6 +180,7 @@ export default function DeliveryScreen() {
             { label: "Distance", value: formatDistance(delivery.distanceKm) },
             { label: "Requested", value: formatDate(delivery.createdAt) },
             { label: "Price", value: formatCurrency(delivery.fee) },
+            ...(delivery.payment ? [{ label: "Payment", value: paymentLabel(delivery.payment) }] : []),
           ].map(({ label, value }) => (
             <View key={label} style={styles.detail}>
               <Text style={styles.text}>{label}</Text>
@@ -171,7 +207,7 @@ export default function DeliveryScreen() {
         </Card>
       )}
 
-      {(!isOver || wasDelivered) && (
+      {((!isOver && !isUnpaid) || wasDelivered) && (
         <Reveal index={3}>
           <Card style={styles.card}>
             <Text style={styles.cardTitle}>Progress</Text>

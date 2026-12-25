@@ -50,5 +50,11 @@ export const deliveriesApi = {
       dropoff: toStop(dropoff),
     }),
 
+  /** The address of Paystack's payment page for this delivery. */
+  pay: (id: string) => apiClient.post<ApiResponse<{ url: string }>>(`${PATH}/${id}/pay`),
+
+  /** Has the server ask Paystack whether it is paid. */
+  checkPayment: (id: string) => apiClient.post<ApiResponse<Delivery>>(`${PATH}/${id}/payment/check`),
+
   cancel: (id: string) => apiClient.post<ApiResponse<Delivery>>(`${PATH}/${id}/cancel`),
 };

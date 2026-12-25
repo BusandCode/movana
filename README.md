@@ -1,6 +1,6 @@
 # Movana
 
-The customer app for Movana: request a rider, see the price first, follow the parcel on a map, and share the code that completes the delivery.
+The customer app for Movana: request a rider, see the price first, pay on Paystack, follow the parcel on a map, and share the code that completes the delivery.
 
 Riders use [movana-rider](https://github.com/BusandCode/movana-rider).
 
@@ -45,4 +45,4 @@ eas build --profile development --platform android
 - `src/features/`: what screens do with them. `session/CustomerSession.tsx` runs while a customer is signed in.
 - `src/store/requestStore.ts`: the request being filled in.
 
-Prices are worked out by the server. The app only shows them.
+Prices are worked out by the server. The app only shows them. It also never decides that something is paid: `usePayment.ts` opens Paystack's page and keeps asking the server.

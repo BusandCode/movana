@@ -28,6 +28,13 @@ export interface DeliveryRider {
   position: Coordinates | null;
 }
 
+export interface DeliveryPayment {
+  isPaid: boolean;
+  /** Only while it is waiting to be paid. */
+  payBefore: string | null;
+  refund: "on_the_way" | "sent" | null;
+}
+
 export interface Delivery {
   id: string;
   trackingId: string;
@@ -39,7 +46,10 @@ export interface Delivery {
   /** In naira. */
   fee: number;
   distanceKm: number;
-  cancelledBy: "customer" | "rider" | null;
+  /** `no_rider`: nobody took it in time. `unpaid`: it wasn't paid for in time. */
+  cancelledBy: "customer" | "rider" | "no_rider" | "unpaid" | null;
+  /** Null for deliveries from before payments. */
+  payment: DeliveryPayment | null;
   rider: DeliveryRider | null;
   /** Only when one delivery is asked for. */
   proofOfDelivery?: { recipientName: string | null; photoUrl: string | null; capturedAt: string } | null;

@@ -59,7 +59,7 @@ export default function SendScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       clear();
       useLiveStore.getState().deliveriesChanged();
-      router.replace(`/delivery/${data.data.id}`);
+      router.replace(`/delivery/${data.data.id}?pay=now`);
     } catch (sendError) {
       const { status, message } = toApiError(sendError);
       setError(message);
@@ -77,7 +77,7 @@ export default function SendScreen() {
           <Text style={styles.label}>{quote ? formatDistance(quote.distanceKm) : "Price"}</Text>
           <Text style={styles.total}>{fee === undefined ? "—" : formatCurrency(fee)}</Text>
         </View>
-        <Button label="Request Rider" onPress={send} isLoading={isSending} style={styles.button} />
+        <Button label="Continue to Pay" onPress={send} isLoading={isSending} style={styles.button} />
       </View>
     </View>
   );
@@ -97,7 +97,7 @@ export default function SendScreen() {
         <SpeedChoice quote={quote} />
       </Reveal>
       <Text style={styles.note}>
-        The distance is an estimate. The price you confirm here is the price of this delivery.
+        The distance is an estimate. You pay the price shown here, and nothing more.
       </Text>
     </Screen>
   );

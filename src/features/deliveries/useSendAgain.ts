@@ -9,7 +9,7 @@ import type { Delivery } from "@/types/delivery";
 import { formatCurrency } from "@/utils/formatters";
 import { newRequestKey } from "@/utils/requestKey";
 
-/** Asks for the same delivery once more, after the rider gave it up. */
+/** Asks for the same delivery once more, after the rider gave it up, nobody took it or it wasn't paid for. */
 export function useSendAgain(delivery: Delivery | null) {
   // One key for as long as the page is open, so trying again can't make two.
   const [requestKey] = useState(newRequestKey);
@@ -39,7 +39,7 @@ export function useSendAgain(delivery: Delivery | null) {
     });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     useLiveStore.getState().deliveriesChanged();
-    router.replace(`/delivery/${data.data.id}`);
+    router.replace(`/delivery/${data.data.id}?pay=now`);
   };
 
   const sendAgain = () =>
@@ -53,7 +53,7 @@ export function useSendAgain(delivery: Delivery | null) {
       if (fee === delivery.fee) return request(delivery, fee);
       Alert.alert("The price has changed", `This delivery now costs ${formatCurrency(fee)}.`, [
         { text: "Not now", style: "cancel" },
-        { text: "Request Rider", onPress: () => attempt(() => request(delivery, fee)) },
+        { text: "Continue to Pay", onPress: () => attempt(() => request(delivery, fee)) },
       ]);
     });
 

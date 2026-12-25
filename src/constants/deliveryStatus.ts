@@ -13,7 +13,7 @@ export type DeliveryStatusType =
   | "RESCHEDULED";
 
 export const deliveryStatusLabel: Record<DeliveryStatusType, string> = {
-  CREATED: "Finding a rider",
+  CREATED: "Waiting for payment",
   PENDING: "Finding a rider",
   RIDER_ASSIGNED: "Rider assigned",
   ACCEPTED: "Rider assigned",
@@ -38,11 +38,10 @@ export const ACTIVE_STATUS_ORDER: DeliveryStatusType[] = [
 ];
 
 const SAME_STEP: Partial<Record<DeliveryStatusType, DeliveryStatusType>> = {
-  CREATED: "PENDING",
   ACCEPTED: "RIDER_ASSIGNED",
 };
 
-/** -1 for a delivery that was stopped. */
+/** -1 for a delivery that was stopped or isn't paid for yet. */
 export const stepIndex = (status: DeliveryStatusType) =>
   ACTIVE_STATUS_ORDER.indexOf(SAME_STEP[status] ?? status);
 
