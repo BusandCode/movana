@@ -7,6 +7,9 @@ export interface SessionTokens {
   refreshToken: string;
 }
 
+/** Which side of the app an account uses. */
+export type Role = "customer" | "rider";
+
 /** Holds the sign-in tokens and renews them. Nothing else reads or writes them. */
 class SessionService {
   private renewing: Promise<string | null> | null = null;
@@ -21,12 +24,24 @@ class SessionService {
     return secureStorage.get(STORAGE_KEYS.ACCESS_TOKEN);
   }
 
-  async save({ token, refreshToken }: SessionTokens) {
+  /** Null when nobody is signed in. */
+  async getRole(): Promise<Role | null> {
+    const role = await secureStorage.get(STORAGE_KEYS.ROLE);
+    return (await this.getToken()) && (role === "customer" || role === "rider") ? role : null;
+  }
+
+  async start(role: Role, tokens: SessionTokens) {
+    await secureStorage.set(STORAGE_KEYS.ROLE, role);
+    await this.save(tokens);
+  }
+
+  private async save({ token, refreshToken }: SessionTokens) {
     await secureStorage.set(STORAGE_KEYS.ACCESS_TOKEN, token);
     await secureStorage.set(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
   }
 
   async clear() {
+    await secureStorage.remove(STORAGE_KEYS.ROLE);
     await secureStorage.remove(STORAGE_KEYS.ACCESS_TOKEN);
     await secureStorage.remove(STORAGE_KEYS.REFRESH_TOKEN);
   }

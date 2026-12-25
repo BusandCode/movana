@@ -1,5 +1,6 @@
 import { Alert, Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useState } from "react";
+import Constants from "expo-constants";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -10,64 +11,18 @@ import { Screen } from "@/components/ui/Screen";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
-
-type FaqItem = {
-  id: string;
-  question: string;
-  answer: string;
-};
-
-const FAQS: FaqItem[] = [
-  {
-    id: "1",
-    question: "How do I send a parcel?",
-    answer:
-      "Tap 'Send a parcel' on the home screen. Choose the pickup and drop-off, say who to meet at each, and describe the parcel. You see the price first, then pay on Paystack's page. We look for a rider as soon as it's paid.",
-  },
-  {
-    id: "2",
-    question: "How is the price worked out?",
-    answer:
-      "It depends on the distance between the two places. Express costs more. The price you confirm doesn't change afterwards.",
-  },
-  {
-    id: "3",
-    question: "What is the delivery code for?",
-    answer:
-      "The rider needs it to finish the delivery. Share it with the person receiving the parcel, and ask them to give it to the rider only once they have the parcel.",
-  },
-  {
-    id: "4",
-    question: "Can I cancel?",
-    answer:
-      "Yes. Until the rider picks up the parcel, you get all your money back. Open the delivery and tap 'Cancel this delivery'. After pickup it can't be cancelled in the app.",
-  },
-  {
-    id: "5",
-    question: "What if the rider cancels?",
-    answer:
-      "You don't have to do anything. We look for another rider straight away, and you don't pay again.",
-  },
-  {
-    id: "7",
-    question: "When do I get my money back?",
-    answer:
-      "If you cancel before pickup, or no rider is free within 30 minutes, we send back everything you paid. Your bank can take a few working days to show it.",
-  },
-  {
-    id: "6",
-    question: "Where is my parcel?",
-    answer:
-      "Open the delivery from the home screen. Once a rider accepts, you see them on the map and can call or message them.",
-  },
-];
+import { customerFaqs } from "@/customer/constants/faqs";
+import { riderFaqs } from "@/rider/constants/faqs";
+import { useAuthStore } from "@/store/authStore";
 
 export default function HelpSupportScreen() {
+  const isRider = useAuthStore((s) => s.rider !== null);
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedFaq, setExpandedFaq] = useState<string | null>(null);
   const [message, setMessage] = useState("");
 
-  const filteredFaqs = FAQS.filter(
+  const faqs = isRider ? riderFaqs : customerFaqs;
+  const filteredFaqs = faqs.filter(
     (faq) =>
       faq.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
       faq.answer.toLowerCase().includes(searchQuery.toLowerCase()),
@@ -83,6 +38,7 @@ export default function HelpSupportScreen() {
   };
 
   const { email, phone, whatsapp } = config.support;
+  const subject = encodeURIComponent(isRider ? "Movana Rider Support" : "Movana Support");
   const contacts = [
     { icon: "call-outline", label: "Call", value: phone, color: colors.primary, url: `tel:${phone}` },
     {
@@ -90,7 +46,7 @@ export default function HelpSupportScreen() {
       label: "Email",
       value: email,
       color: colors.success,
-      url: `mailto:${email}?subject=${encodeURIComponent("Movana Support")}`,
+      url: `mailto:${email}?subject=${subject}`,
     },
     {
       icon: "logo-whatsapp",
@@ -107,9 +63,7 @@ export default function HelpSupportScreen() {
       Alert.alert("Message Required", "Please describe your issue first.");
       return;
     }
-    open(
-      `mailto:${email}?subject=${encodeURIComponent("Movana Support")}&body=${encodeURIComponent(message.trim())}`,
-    );
+    open(`mailto:${email}?subject=${subject}&body=${encodeURIComponent(message.trim())}`);
   };
 
   return (
@@ -234,7 +188,7 @@ export default function HelpSupportScreen() {
       </View>
 
       {/* Version */}
-      <Text style={styles.version}>Movana Rider v1.0.0</Text>
+      <Text style={styles.version}>Movana v{Constants.expoConfig?.version}</Text>
     </Screen>
   );
 }

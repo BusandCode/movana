@@ -14,13 +14,20 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.movana.customer",
+      "bundleIdentifier": "com.movana.app",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Movana uses your location to set the pickup or drop-off on the map."
+        "NSLocationWhenInUseUsageDescription": "Movana uses your location to set a pickup or drop-off on the map, and to show riders the deliveries near them.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "While a rider is delivering, Movana shares their location with the customer, also when the screen is locked.",
+        "NSLocationAlwaysUsageDescription": "While a rider is delivering, Movana shares their location with the customer, also when the screen is locked.",
+        "UIBackgroundModes": [
+          "location",
+          "fetch",
+          "remote-notification"
+        ]
       }
     },
     "android": {
-      "package": "com.movana.customer",
+      "package": "com.movana.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/icons/adaptive-icon.png",
         "backgroundColor": "#2563EB"
@@ -28,6 +35,7 @@
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
+        "CAMERA",
         "POST_NOTIFICATIONS"
       ]
     },
@@ -38,7 +46,20 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Movana uses your location to set the pickup or drop-off on the map."
+          "locationAlwaysAndWhenInUsePermission": "While a rider is delivering, Movana shares their location with the customer, also when the screen is locked.",
+          "locationAlwaysPermission": "While a rider is delivering, Movana shares their location with the customer, also when the screen is locked.",
+          "locationWhenInUsePermission": "Movana uses your location to set a pickup or drop-off on the map, and to show riders the deliveries near them.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Riders can choose photos of their documents and a profile photo.",
+          "cameraPermission": "Riders use the camera to photograph their documents and each parcel they hand over.",
+          "microphonePermission": false
         }
       ],
       [

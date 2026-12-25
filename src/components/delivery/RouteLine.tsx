@@ -2,10 +2,10 @@ import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/constants/colors";
 import { fonts, fontSize } from "@/constants/typography";
-import type { Delivery } from "@/types/delivery";
+import type { ContactPoint } from "@/types/delivery";
 
 interface RouteLineProps {
-  delivery: Pick<Delivery, "pickup" | "dropoff">;
+  delivery: { pickup: ContactPoint; dropoff: ContactPoint };
   /** White, for a blue background. */
   isLight?: boolean;
 }

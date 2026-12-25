@@ -44,7 +44,7 @@ class NotificationService {
     this.token = data;
   }
 
-  /** Calls back when the customer taps an alert, also when that is what started the app. */
+  /** Calls back when someone taps an alert, also when that is what started the app. */
   onOpened(handler: (data: Record<string, unknown>) => void): () => void {
     if (!Notifications) return () => undefined;
     const { getLastNotificationResponse, clearLastNotificationResponse } = Notifications;

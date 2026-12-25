@@ -5,8 +5,10 @@ import { colors } from "@/constants/colors";
 import { fonts, fontSize } from "@/constants/typography";
 import { toInternational } from "@/utils/formatters";
 
-/** Call, WhatsApp or text the rider. */
+/** Call, WhatsApp or text someone. Hidden while their number is. */
 export function ContactButtons({ name, phone }: { name: string; phone: string }) {
+  if (!phone) return null;
+
   const ways = [
     { label: "Call", icon: "call", url: `tel:${phone}` },
     { label: "WhatsApp", icon: "logo-whatsapp", url: `https://wa.me/${toInternational(phone)}` },

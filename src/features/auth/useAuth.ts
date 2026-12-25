@@ -1,18 +1,31 @@
 import { useState } from "react";
-import { authApi, type AuthResponse, type RegistrationPayload } from "@/api/endpoints/auth.api";
-import { toCustomerProfile } from "@/api/endpoints/customers.api";
+import {
+  authApi,
+  type AuthResponse,
+  type RegistrationPayload,
+  type RiderRegistrationPayload,
+} from "@/api/endpoints/auth.api";
 import { errorMessage } from "@/api/errors";
+import { toCustomerProfile } from "@/customer/api/endpoints/customers.api";
+import { toRiderProfile } from "@/rider/api/endpoints/riders.api";
+import { forgetLocation, goOffline } from "@/rider/features/session/leaveRiderSide";
 import { notificationService } from "@/services/notification.service";
 import { sessionService } from "@/services/session.service";
 import { useAuthStore } from "@/store/authStore";
 
-async function startSession({ token, refreshToken, user }: AuthResponse): Promise<string | null> {
-  if (!user.customer) {
-    return "This account is for the Movana Rider app. Create a customer account with another email.";
+/** Opens the side of the app the account belongs to, or says why it can't. */
+async function startSession({ user, ...tokens }: AuthResponse): Promise<string | null> {
+  const { signedIn } = useAuthStore.getState();
+  if (!user.rider && !user.customer) return "This account can't be used in the app.";
+
+  await forgetLocation(); // the last sign-in may have ended by itself
+  if (user.rider) {
+    await sessionService.start("rider", tokens);
+    signedIn({ rider: toRiderProfile(user.rider) });
+  } else if (user.customer) {
+    await sessionService.start("customer", tokens);
+    signedIn({ customer: toCustomerProfile(user.customer) });
   }
-  await sessionService.save({ token, refreshToken });
-  // The screens for signed-in customers appear once the customer is set.
-  useAuthStore.getState().setCustomer(toCustomerProfile(user.customer));
   return null;
 }
 
@@ -39,18 +52,22 @@ export function useAuth() {
     setError,
     login: (phoneOrEmail: string, password: string) =>
       submit(() => authApi.login({ phoneOrEmail, password })),
-    register: (payload: RegistrationPayload) => submit(() => authApi.register(payload)),
+    registerCustomer: (payload: RegistrationPayload) => submit(() => authApi.registerCustomer(payload)),
+    registerRider: (payload: RiderRegistrationPayload) => submit(() => authApi.registerRider(payload)),
   };
 }
 
 /** Signs out on this phone even without internet; the server is told when it can be reached. */
 export async function logout(): Promise<void> {
   const pushToken = notificationService.takeToken();
+  const { rider, signedOut } = useAuthStore.getState();
   try {
+    if (rider) await goOffline(rider);
     await authApi.logout(pushToken);
   } catch (error) {
     console.warn(`Signed out on this phone only: ${errorMessage(error)}`);
   }
+  if (rider) await forgetLocation();
   await sessionService.clear();
-  useAuthStore.getState().signedOut();
+  signedOut();
 }

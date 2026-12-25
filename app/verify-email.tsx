@@ -13,13 +13,13 @@ import { useAuthStore } from "@/store/authStore";
 import { check, codeSchema } from "@/utils/validators";
 
 export default function VerifyEmailScreen() {
-  const customer = useAuthStore((s) => s.customer);
-  const setCustomer = useAuthStore((s) => s.setCustomer);
+  const { customer, rider, setCustomer, setRider } = useAuthStore();
+  const email = customer?.email ?? rider?.email;
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"verify" | "send" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (!customer) return null;
+  if (!email) return null;
 
   const submit = async (action: "verify" | "send", request: () => Promise<void>) => {
     setBusy(action);
@@ -38,7 +38,8 @@ export default function VerifyEmailScreen() {
     if (!values) return setError(problem);
     submit("verify", async () => {
       await authApi.verifyEmail(values.code);
-      setCustomer({ ...customer, isEmailVerified: true });
+      if (customer) setCustomer({ ...customer, isEmailVerified: true });
+      if (rider) setRider({ ...rider, isEmailVerified: true });
       router.back();
     });
   };
@@ -46,14 +47,14 @@ export default function VerifyEmailScreen() {
   const send = () =>
     submit("send", async () => {
       await authApi.sendEmailCode();
-      Alert.alert("Code sent", `Check ${customer.email}. The code works for 15 minutes.`);
+      Alert.alert("Code sent", `Check ${email}. The code works for 15 minutes.`);
     });
 
   return (
     <Screen hasTitleBar contentContainerStyle={styles.container}>
       <Text style={styles.text}>
-        Confirm {customer.email} so you can get back into your account if you forget your password. We
-        sent a 6-digit code when you signed up.
+        Confirm {email} so you can get back into your account if you forget your password. We sent a
+        6-digit code when you signed up.
       </Text>
       <ErrorBanner message={error} />
       <CodeField label="Code" value={code} onChangeText={setCode} />

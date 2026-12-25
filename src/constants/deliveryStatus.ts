@@ -12,22 +12,10 @@ export type DeliveryStatusType =
   | "RETURNED"
   | "RESCHEDULED";
 
-export const deliveryStatusLabel: Record<DeliveryStatusType, string> = {
-  CREATED: "Waiting for payment",
-  PENDING: "Finding a rider",
-  RIDER_ASSIGNED: "Rider assigned",
-  ACCEPTED: "Rider assigned",
-  PICKED_UP: "Picked up",
-  IN_TRANSIT: "On the way",
-  OUT_FOR_DELIVERY: "Almost there",
-  DELIVERED: "Delivered",
-  CANCELLED: "Cancelled",
-  FAILED: "Not delivered",
-  RETURNED: "Returned",
-  RESCHEDULED: "Rescheduled",
-};
+/** How each status is shown. Customers and riders each have their own words. */
+export type StatusLook = Record<DeliveryStatusType, { label: string; color: string }>;
 
-/** The steps shown to the customer, in order. */
+/** The steps of a delivery, in order. ACCEPTED means the same as RIDER_ASSIGNED here. */
 export const ACTIVE_STATUS_ORDER: DeliveryStatusType[] = [
   "PENDING",
   "RIDER_ASSIGNED",
@@ -37,13 +25,9 @@ export const ACTIVE_STATUS_ORDER: DeliveryStatusType[] = [
   "DELIVERED",
 ];
 
-const SAME_STEP: Partial<Record<DeliveryStatusType, DeliveryStatusType>> = {
-  ACCEPTED: "RIDER_ASSIGNED",
-};
-
 /** -1 for a delivery that was stopped or isn't paid for yet. */
 export const stepIndex = (status: DeliveryStatusType) =>
-  ACTIVE_STATUS_ORDER.indexOf(SAME_STEP[status] ?? status);
+  ACTIVE_STATUS_ORDER.indexOf(status === "ACCEPTED" ? "RIDER_ASSIGNED" : status);
 
 /** How far along a delivery is, from 0 to 1. */
 export const stepProgress = (status: DeliveryStatusType) =>
@@ -51,7 +35,3 @@ export const stepProgress = (status: DeliveryStatusType) =>
 
 export const isFinished = (status: DeliveryStatusType) =>
   ["DELIVERED", "CANCELLED", "FAILED", "RETURNED"].includes(status);
-
-/** Free to cancel, because the rider doesn't have the parcel yet. */
-export const canCancel = (status: DeliveryStatusType) =>
-  ["CREATED", "PENDING", "RIDER_ASSIGNED", "ACCEPTED"].includes(status);

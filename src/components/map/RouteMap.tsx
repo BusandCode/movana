@@ -8,9 +8,11 @@ interface RouteMapProps {
   origin: Coordinates;
   destination: Coordinates;
   riderPosition?: Coordinates;
+  /** What the pin at that position is called. */
+  riderTitle: string;
 }
 
-export function RouteMap({ origin, destination, riderPosition }: RouteMapProps) {
+export function RouteMap({ origin, destination, riderPosition, riderTitle }: RouteMapProps) {
   const map = useRef<ComponentRef<typeof MapView>>(null);
   const hasRider = riderPosition !== undefined;
 
@@ -21,7 +23,7 @@ export function RouteMap({ origin, destination, riderPosition }: RouteMapProps) 
       edgePadding: { top: 50, right: 40, bottom: 30, left: 40 },
       animated: true,
     });
-    // Only once: after that the customer may be moving the map themselves.
+    // Only once: after that people may be moving the map themselves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasRider]);
 
@@ -45,7 +47,7 @@ export function RouteMap({ origin, destination, riderPosition }: RouteMapProps) 
         <Marker coordinate={origin} title="Pickup" pinColor={colors.primary} />
         <Marker coordinate={destination} title="Drop-off" pinColor={colors.error} />
         {riderPosition && (
-          <Marker coordinate={riderPosition} title="Your rider" pinColor={colors.success} />
+          <Marker coordinate={riderPosition} title={riderTitle} pinColor={colors.success} />
         )}
         <Polyline coordinates={[origin, destination]} strokeColor={colors.primary} strokeWidth={3} />
       </MapView>

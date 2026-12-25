@@ -1,10 +1,10 @@
 # Movana
 
-The customer app for Movana: request a rider, see the price first, pay on Paystack, follow the parcel on a map, and share the code that completes the delivery.
+The Movana app, for customers and riders. Customers request a delivery, pay on Paystack and follow the parcel on a map. Riders go online, take deliveries, complete them with the customer's code and a photo, and withdraw what they earn.
 
-Riders use [movana-rider](https://github.com/BusandCode/movana-rider).
+People choose a side when they sign up. After that the app opens the side their account belongs to. The server decides which one that is, and what each account may do.
 
-It needs the [movana-backend](https://github.com/BusandCode/movana-backend) server.
+It needs the [movana-backend](https://github.com/BusandCode/movana-backend) server. The Movana team approves riders on [movana-admin](https://github.com/BusandCode/movana-admin).
 
 ## Stack
 
@@ -18,11 +18,11 @@ cp .env.example .env
 npx expo start
 ```
 
-To run it next to the rider app, give it another port: `npx expo start --port 8082`.
-
 In development the app finds the server on port 4000 of the computer running Expo. Set `EXPO_PUBLIC_API_URL` to use another one.
 
-Alerts don't work in Expo Go. Use a development build:
+To try both sides at once, use two phones, or sign out and in on one.
+
+Alerts, and location with the app in the background, don't work in Expo Go. Use a development build:
 
 ```bash
 eas build --profile development --platform android
@@ -32,17 +32,31 @@ eas build --profile development --platform android
 
 - `eas init`: gives this app its own Expo project. Alerts need it.
 - `EXPO_PUBLIC_API_URL`: the server's `https://` address.
-- `GOOGLE_MAPS_API_KEY`: without it the map screen can't open on Android.
+- `GOOGLE_MAPS_API_KEY`: without it the map screen can't open on Android. Restrict it to `com.movana.app`.
 - Firebase (FCM) credentials in EAS, for alerts on Android.
 
 `.env.example` lists every setting. Set them as environment variables in EAS, because `.env` isn't uploaded.
 
 ## Structure
 
-- `app/`: screens. `app/_layout.tsx` decides which ones a signed-in customer can open.
-- `src/api/`: the server client. `client.ts` adds the sign-in and renews it, `errors.ts` turns failures into messages that are safe to show.
-- `src/services/`: sign-in tokens, places, alerts and live updates, each behind a small interface.
-- `src/features/`: what screens do with them. `session/CustomerSession.tsx` runs while a customer is signed in.
-- `src/store/requestStore.ts`: the request being filled in.
+| Folder | What is in it |
+| --- | --- |
+| `app/(auth)/` | Choosing a side, signing up, signing in |
+| `app/customer/`, `src/customer/` | Only for customers |
+| `app/rider/`, `src/rider/` | Only for riders |
+| the rest of `app/` and `src/` | Shared by both |
 
-Prices are worked out by the server. The app only shows them. It also never decides that something is paid: `usePayment.ts` opens Paystack's page and keeps asking the server.
+- `app/_layout.tsx` decides which screens each account can open.
+- `src/store/authStore.ts` holds who is signed in: a customer or a rider, never both.
+- `src/api/`: the server client. `client.ts` adds the sign-in and renews it, `errors.ts` turns failures into messages that are safe to show.
+- `customer/features/session/` and `rider/features/session/` run while that side is signed in.
+
+Customer code doesn't import from `rider/`, or the other way round. What both need goes in the shared folders.
+
+## How it works
+
+- **Sign-in:** a short-lived token and a longer one to renew it, both in the phone's secure storage. Losing signal never signs anyone out.
+- **Prices and payment:** worked out and confirmed by the server. `usePayment.ts` opens Paystack's page and keeps asking the server whether it is paid.
+- **Location:** a rider's is shared only while they have an active delivery. Points wait on the phone when there is no signal. Signing out stops it and drops what is waiting.
+- **Going online:** only after an admin has approved the documents the rider's vehicle needs.
+- **Withdrawing:** each withdrawal carries its own key, so tapping twice or losing signal can't send it twice.

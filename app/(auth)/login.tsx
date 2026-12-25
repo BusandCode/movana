@@ -32,7 +32,7 @@ export default function LoginScreen() {
         resizeMode="contain"
       />
       <Text style={styles.title}>Welcome Back!</Text>
-      <Text style={styles.subtitle}>Sign in to send a parcel.</Text>
+      <Text style={styles.subtitle}>Sign in to send or deliver.</Text>
       <Reveal>
         <Card style={styles.card}>
           <ErrorBanner message={error} />
@@ -67,7 +67,7 @@ export default function LoginScreen() {
         </Card>
       </Reveal>
 
-      <Link href="/(auth)/register" style={styles.registerLink}>
+      <Link href="/(auth)/welcome" style={styles.registerLink}>
         <Text style={styles.registerText}>
           New to Movana? <Text style={styles.registerHighlight}>Create an account</Text>
         </Text>

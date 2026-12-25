@@ -1,6 +1,8 @@
 import { apiClient } from "@/api/client";
-import type { RawCustomer } from "@/api/endpoints/customers.api";
 import type { ApiResponse } from "@/api/types/common.types";
+import type { RawCustomer } from "@/customer/api/endpoints/customers.api";
+import type { RawRider } from "@/rider/api/endpoints/riders.api";
+import type { VehicleType } from "@/rider/types/rider";
 import type { SessionTokens } from "@/services/session.service";
 
 export interface RegistrationPayload {
@@ -10,17 +12,24 @@ export interface RegistrationPayload {
   password: string;
 }
 
+export interface RiderRegistrationPayload extends RegistrationPayload {
+  vehicleType: VehicleType;
+}
+
 export interface AuthResponse extends SessionTokens {
-  /** Null for rider and business accounts. */
-  user: { id: string; role: string; customer: RawCustomer | null };
+  /** Both are null for accounts that don't use this app, such as a business. */
+  user: { id: string; role: string; customer: RawCustomer | null; rider: RawRider | null };
 }
 
 export const authApi = {
   login: (payload: { phoneOrEmail: string; password: string }) =>
     apiClient.post<ApiResponse<AuthResponse>>("/auth/login", payload),
 
-  register: (payload: RegistrationPayload) =>
+  registerCustomer: (payload: RegistrationPayload) =>
     apiClient.post<ApiResponse<AuthResponse>>("/auth/register/customer", payload),
+
+  registerRider: (payload: RiderRegistrationPayload) =>
+    apiClient.post<ApiResponse<AuthResponse>>("/auth/register", payload),
 
   sendEmailCode: () => apiClient.post<ApiResponse<null>>("/auth/verify-email/request"),
 

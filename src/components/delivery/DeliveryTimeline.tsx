@@ -5,14 +5,19 @@ import { PulseDot } from "@/components/motion/PulseDot";
 import { colors } from "@/constants/colors";
 import {
   ACTIVE_STATUS_ORDER,
-  deliveryStatusLabel,
   type DeliveryStatusType,
+  type StatusLook,
   stepIndex,
 } from "@/constants/deliveryStatus";
 import { fonts, fontSize } from "@/constants/typography";
 
+interface DeliveryTimelineProps {
+  currentStatus: DeliveryStatusType;
+  look: StatusLook;
+}
+
 /** The steps of a delivery. The line fills down to the current one. */
-export function DeliveryTimeline({ currentStatus }: { currentStatus: DeliveryStatusType }) {
+export function DeliveryTimeline({ currentStatus, look }: DeliveryTimelineProps) {
   const current = stepIndex(currentStatus);
   const reached = useGlide(Math.max(current, 0), 900);
   const last = ACTIVE_STATUS_ORDER.length - 1;
@@ -37,7 +42,7 @@ export function DeliveryTimeline({ currentStatus }: { currentStatus: DeliverySta
               )}
             </View>
             <Text style={[styles.label, isDone && styles.labelDone, isCurrent && styles.labelCurrent]}>
-              {deliveryStatusLabel[status]}
+              {look[status].label}
             </Text>
           </View>
         );

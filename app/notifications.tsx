@@ -25,6 +25,7 @@ import { ErrorBanner } from "@/components/ui/Notice";
 import { Screen } from "@/components/ui/Screen";
 import { SkeletonCards } from "@/components/ui/Skeleton";
 import { usePages } from "@/hooks/usePages";
+import { useAuthStore } from "@/store/authStore";
 import { useNotificationStore } from "@/store/notificationStore";
 
 /* -------------------------------------------------------------------------- */
@@ -42,8 +43,12 @@ interface NotificationSection {
 
 const getNotificationIcon = (type: string) => {
   switch (type) {
+    case "delivery_offer":
+      return { name: "cube-outline" as const, color: colors.primary };
     case "delivery_update":
       return { name: "sync-outline" as const, color: colors.primary };
+    case "earning":
+      return { name: "checkmark-circle-outline" as const, color: colors.primary };
     case "system":
       return { name: "megaphone-outline" as const, color: colors.primary };
     default:
@@ -154,7 +159,7 @@ function NoNotifications() {
       <EmptyState
         icon="notifications-outline"
         title="No notifications yet"
-        message="Updates about your deliveries will appear here."
+        message="Updates about your deliveries and account will appear here."
       />
     </View>
   );
@@ -171,6 +176,7 @@ const loadPage = async (page: number) => {
 };
 
 export default function NotificationsScreen() {
+  const side = useAuthStore((state) => (state.rider ? "rider" : "customer"));
   const { items, setItems, error, isLoading, refresh, loadMore } = usePages(loadPage);
   const { unread, setUnread } = useNotificationStore();
   const sections = useMemo(() => groupNotifications(items), [items]);
@@ -195,7 +201,7 @@ export default function NotificationsScreen() {
 
   const handleOpen = (item: NotificationItem) => {
     if (!item.isRead) markRead(item);
-    if (item.deliveryId) router.push(`/delivery/${item.deliveryId}`);
+    if (item.deliveryId) router.push(`/${side}/delivery/${item.deliveryId}`);
   };
 
   const handleMarkAllRead = () =>
