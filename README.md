@@ -37,6 +37,14 @@ eas build --profile development --platform android
 
 `.env.example` lists every setting. Set them as environment variables in EAS, because `.env` isn't uploaded.
 
+## A link for testers
+
+```bash
+eas build --profile preview --platform android
+```
+
+It ends with a link that installs the app on an Android phone. The profile reads the variables of EAS's `preview` environment.
+
 ## Structure
 
 | Folder | What is in it |
